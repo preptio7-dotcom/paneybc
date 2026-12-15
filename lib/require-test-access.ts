@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { effectiveAccess, isPaywallEnforced, type EffectiveAccess } from '@/lib/access'
+import { effectiveAccess, type EffectiveAccess } from '@/lib/access'
+import { isPaywallEnforced } from '@/lib/paywall-flag'
 import { PAYWALL_COPY } from '@/lib/copy'
 
 export type TestAccessResult =
@@ -39,8 +40,8 @@ export async function requireTestAccess(userId: string): Promise<TestAccessResul
 
   const access = effectiveAccess(row, new Date(), user.createdAt)
 
-  // Log when not enforced (as spec says: "When not 'true', effectiveAccess is still computed and logged, but every user gets 'full'")
-  if (!isPaywallEnforced()) {
+  // Log when not enforced (as spec says: "When off, effectiveAccess is still computed and logged, but every user gets 'full'")
+  if (!(await isPaywallEnforced())) {
     console.log(`[paywall:shadow] userId=${userId} access=${access} enforced=false`)
     return { ok: true, access: 'full' }
   }

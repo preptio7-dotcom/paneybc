@@ -48,7 +48,7 @@ export default function AdminSubscriptionsPage() {
   const [showRejectDialog, setShowRejectDialog] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
   const [processingId, setProcessingId] = useState<string | null>(null)
-  const [prices, setPrices] = useState({ monthlyPkr: 300, yearlyPkr: 300 })
+  const [onetimePkr, setOnetimePkr] = useState(300)
 
   useEffect(() => {
     let cancelled = false
@@ -56,10 +56,7 @@ export default function AdminSubscriptionsPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data) {
-          setPrices({
-            monthlyPkr: Number(data.monthlyPkr) || 300,
-            yearlyPkr: Number(data.yearlyPkr) || 300,
-          })
+          setOnetimePkr(Number(data.onetimePkr) || 300)
         }
       })
       .catch(() => {})
@@ -192,7 +189,7 @@ export default function AdminSubscriptionsPage() {
 
       toast({
         title: 'Subscription Cancelled',
-        description: `Subscription cancelled for ${request.user.name}. Ads will be re-enabled.`,
+        description: `Subscription cancelled for ${request.user.name}. Access has been revoked.`,
       })
 
       setShowPreview(false)
@@ -219,10 +216,9 @@ export default function AdminSubscriptionsPage() {
     })
   }
 
-  const getPlanLabel = (plan: string) => {
-    return plan === 'one_month'
-      ? `1 Month (PKR ${prices.monthlyPkr.toLocaleString()})`
-      : `Yearly (PKR ${prices.yearlyPkr.toLocaleString()})`
+  const getPlanLabel = (_plan: string) => {
+    // One-time pricing model: every request is the single full-access plan.
+    return `One-time (PKR ${onetimePkr.toLocaleString()})`
   }
 
   const getStatusBadge = (status: string) => {

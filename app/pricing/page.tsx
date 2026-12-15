@@ -10,15 +10,13 @@ import { PRICING_COPY } from '@/lib/copy'
 import { GRANDFATHER_UNTIL } from '@/lib/config'
 import { useAuth } from '@/lib/auth-context'
 
-type Prices = { monthlyPkr: number; yearlyPkr: number }
+const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
 type AccessInfo = {
   access: 'full' | 'readonly' | 'blocked'
   paidUntil: string | null
   grandfatheredUntil: string | null
 }
-
-const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
 function formatDate(value: string | Date) {
   return new Date(value).toLocaleDateString('en-GB', {
@@ -30,7 +28,7 @@ function formatDate(value: string | Date) {
 
 export default function PricingPage() {
   const { user } = useAuth()
-  const [prices, setPrices] = useState<Prices>({ monthlyPkr: 300, yearlyPkr: 300 })
+  const [onetimePkr, setOnetimePkr] = useState(300)
   const [accessInfo, setAccessInfo] = useState<AccessInfo | null>(null)
   const [countdown, setCountdown] = useState({
     days: 0,
@@ -39,14 +37,14 @@ export default function PricingPage() {
     seconds: 0,
   })
 
-  // Fetch public pricing prices (no auth needed)
+  // Fetch the one-time price (no auth needed)
   useEffect(() => {
     let cancelled = false
     fetch('/api/public/pricing', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled) {
-          setPrices({ monthlyPkr: data.monthlyPkr ?? 300, yearlyPkr: data.yearlyPkr ?? 300 })
+          setOnetimePkr(Number(data.onetimePkr) || Number(data.yearlyPkr) || 300)
         }
       })
       .catch(() => {})
@@ -100,10 +98,9 @@ export default function PricingPage() {
   const isGrandfathered = Boolean(
     accessInfo?.grandfatheredUntil && new Date(accessInfo.grandfatheredUntil).getTime() > now
   )
-  // Grandfathered users still have free access, but must be able to pay early.
   const hasPaidAccess = isLoggedIn && isPaid
 
-  const handleChoosePlan = (plan: 'monthly' | 'yearly') => {
+  const handleChoosePlan = () => {
     if (!isLoggedIn) {
       window.location.href = '/auth/login'
       return
@@ -112,8 +109,7 @@ export default function PricingPage() {
       window.location.href = '/dashboard'
       return
     }
-    const buyPlan = plan === 'monthly' ? 'one_month' : 'lifetime'
-    window.location.href = `/buy-subscription?plan=${buyPlan}`
+    window.location.href = '/buy-subscription'
   }
 
   return (
@@ -158,38 +154,40 @@ export default function PricingPage() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
             <div className="rounded-xl border border-green-100 bg-green-50 p-6 text-center">
               <p className="font-semibold text-green-800 text-sm">
-                Grandfathered access ended on 31 January 2027. Choose a plan below to continue.
+                Grandfathered access ended on 31 January 2027. Get full access with a one-time
+                payment below.
               </p>
             </div>
           </div>
         )}
 
-        {/* Plans */}
+        {/* Plan */}
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-xl sm:text-2xl font-bold text-text-dark mb-8 text-center">
             {PRICING_COPY.plansHeading}
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* Monthly Card */}
-            <Card className="border-primary-green/20 hover:border-primary-green/40 transition-all relative group">
-              <CardHeader className="pt-6 pb-4">
+          <div className="max-w-lg mx-auto">
+            <Card className="border-primary-green ring-2 ring-primary-green/10 relative">
+              <CardHeader className="pt-8 pb-4">
                 <div className="flex items-start gap-2 mb-3">
                   <Badge variant="default" className="bg-primary-green/10 text-primary-green border-primary-green/20">
-                    {PRICING_COPY.monthly.badge}
+                    {PRICING_COPY.plan.badge}
                   </Badge>
                 </div>
                 <CardTitle className="text-2xl font-bold text-text-dark">
-                  {PRICING_COPY.monthly.name}
+                  {PRICING_COPY.plan.name}
                 </CardTitle>
                 <div className="flex items-baseline gap-1 mt-2">
-                  <span className="text-4xl font-bold text-text-dark">PKR {prices.monthlyPkr}</span>
-                  <span className="text-lg text-text-light">{PRICING_COPY.monthly.priceLabel}</span>
+                  <span className="text-4xl font-bold text-text-dark">
+                    PKR {onetimePkr.toLocaleString()}
+                  </span>
+                  <span className="text-lg text-text-light">{PRICING_COPY.plan.priceLabel}</span>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <ul className="space-y-3">
-                  {PRICING_COPY.monthly.features.map((feature, i) => (
+                  {PRICING_COPY.plan.features.map((feature, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-text-light">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary-green shrink-0 mt-1"></span>
                       {feature}
@@ -197,50 +195,13 @@ export default function PricingPage() {
                   ))}
                 </ul>
               </CardContent>
-              <CardFooter className="pb-6 pt-4">
+              <CardFooter className="pb-8 pt-4">
                 <Button
                   className="w-full bg-primary-green text-white hover:bg-green-800 text-sm font-medium py-3"
-                  onClick={() => handleChoosePlan('monthly')}
+                  onClick={handleChoosePlan}
                   disabled={hasPaidAccess}
                 >
-                  {hasPaidAccess ? 'You have access' : PRICING_COPY.ctaMonthly}
-                </Button>
-              </CardFooter>
-            </Card>
-
-            {/* Yearly Card */}
-            <Card className="border-primary-green hover:bg-primary-green/5 transition-all relative group ring-2 ring-primary-green/10">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
-                <Badge variant="default" className="bg-primary-green/10 text-primary-green border-primary-green/20">
-                  {PRICING_COPY.yearly.badge}
-                </Badge>
-              </div>
-              <CardHeader className="pt-10 pb-4">
-                <CardTitle className="text-2xl font-bold text-text-dark">
-                  {PRICING_COPY.yearly.name}
-                </CardTitle>
-                <div className="flex items-baseline gap-1 mt-2">
-                  <span className="text-4xl font-bold text-text-dark">PKR {prices.yearlyPkr}</span>
-                  <span className="text-lg text-text-light">{PRICING_COPY.yearly.priceLabel}</span>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <ul className="space-y-3">
-                  {PRICING_COPY.yearly.features.map((feature, i) => (
-                    <li key={i} className="flex items-start gap-2 text-sm text-text-light">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary-green shrink-0 mt-1"></span>
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-              <CardFooter className="pb-6 pt-4">
-                <Button
-                  className="w-full bg-primary-green text-white hover:bg-green-800 text-sm font-medium py-3"
-                  onClick={() => handleChoosePlan('yearly')}
-                  disabled={hasPaidAccess}
-                >
-                  {hasPaidAccess ? 'You have access' : PRICING_COPY.ctaYearly}
+                  {hasPaidAccess ? 'You have access' : PRICING_COPY.cta}
                 </Button>
               </CardFooter>
             </Card>
@@ -248,30 +209,30 @@ export default function PricingPage() {
 
           {/* Grandfathered user: free access now, can pay early */}
           {isLoggedIn && isGrandfathered && !isPaid && (
-            <div className="mt-12 rounded-xl border border-emerald-100 bg-emerald-50 p-6 text-center">
+            <div className="mt-10 max-w-2xl mx-auto rounded-xl border border-emerald-100 bg-emerald-50 p-6 text-center">
               <p className="font-semibold text-emerald-800 text-sm mb-2">
                 You have free access until {formatDate(accessInfo?.grandfatheredUntil ?? GRANDFATHER_UNTIL)}.
               </p>
               <p className="text-emerald-700 text-xs">
-                You can pay now — your paid plan starts after your free access ends, so you lose nothing.
-                Your progress is always saved.
+                You can pay the one-time fee now — your lifetime access starts after your free
+                access ends, so you lose nothing. Your progress is always saved.
               </p>
             </div>
           )}
 
           {/* Logged in but no free/paid access */}
           {isLoggedIn && !isPaid && !isGrandfathered && (
-            <div className="mt-12 rounded-xl border border-amber-100 bg-amber-50 p-6 text-center">
+            <div className="mt-10 max-w-2xl mx-auto rounded-xl border border-amber-100 bg-amber-50 p-6 text-center">
               <p className="font-semibold text-amber-800 text-sm mb-2">
-                You don&apos;t have active access yet. Make a payment and share your transaction reference
-                with support to activate.
+                You don&apos;t have active access yet. Make a one-time payment and share your
+                transaction reference with support to activate.
               </p>
               <Button
                 variant="outline"
                 asChild
                 className="border-amber-200 text-amber-700 hover:bg-amber-100"
               >
-                <Link href="/buy-subscription">Buy subscription</Link>
+                <Link href="/buy-subscription">Get full access</Link>
               </Button>
             </div>
           )}

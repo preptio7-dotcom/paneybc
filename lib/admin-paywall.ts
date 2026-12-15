@@ -1,5 +1,4 @@
 import { prisma } from '@/lib/prisma'
-import { GRANDFATHER_UNTIL, LAUNCH_AT } from '@/lib/config'
 import { computePaidUntil } from '@/lib/paywall-dates'
 import { invalidateCache } from '@/lib/cache'
 
@@ -11,22 +10,34 @@ export class PaywallAdminError extends Error {
   }
 }
 
-const PLAN_MONTHS: Record<'monthly' | 'yearly', number> = { monthly: 1, yearly: 12 }
+const PLAN_MONTHS: Record<'onetime' | 'monthly' | 'yearly', number> = {
+  onetime: 1200, // one-time purchase = lifetime access
+  monthly: 1,
+  yearly: 12,
+}
 
-async function getSettingsPrices(): Promise<{ monthlyPkr: number; yearlyPkr: number }> {
+const ONETIME_SETTING_KEY = 'onetime_price_pkr'
+
+async function getSettingsPrices(): Promise<{ onetimePkr: number }> {
   const rows = await prisma.settings.findMany({
-    where: { key: { in: ['monthly_price_pkr', 'yearly_price_pkr'] } },
+    where: { key: { in: [ONETIME_SETTING_KEY, 'yearly_price_pkr', 'monthly_price_pkr'] } },
   })
   const map = new Map(rows.map((r) => [r.key, r.value]))
-  return {
-    monthlyPkr: Number(map.get('monthly_price_pkr') || '300'),
-    yearlyPkr: Number(map.get('yearly_price_pkr') || '300'),
+  const parse = (raw?: string) => {
+    const n = Number(raw)
+    return raw !== undefined && Number.isFinite(n) && n >= 0 ? n : undefined
   }
+  const onetimePkr =
+    parse(map.get(ONETIME_SETTING_KEY)) ??
+    parse(map.get('yearly_price_pkr')) ??
+    parse(map.get('monthly_price_pkr')) ??
+    300
+  return { onetimePkr }
 }
 
 export async function markPaid(opts: {
   userId: string
-  plan: 'monthly' | 'yearly'
+  plan?: 'onetime' | 'monthly' | 'yearly'
   amountPkr?: number
   reference: string
   method: string
@@ -39,13 +50,15 @@ export async function markPaid(opts: {
   const method = String(opts.method || '').trim()
   if (!method) throw new PaywallAdminError('Method is required')
 
-  const plan: 'monthly' | 'yearly' = opts.plan === 'yearly' ? 'yearly' : 'monthly'
+  const plan: 'onetime' | 'monthly' | 'yearly' =
+    opts.plan === 'monthly' || opts.plan === 'yearly' ? opts.plan : 'onetime'
   const periodMonths = PLAN_MONTHS[plan]
 
-  const { monthlyPkr, yearlyPkr } = await getSettingsPrices()
-  const defaultAmount = plan === 'monthly' ? monthlyPkr : yearlyPkr
+  const { onetimePkr } = await getSettingsPrices()
   const amountPkr =
-    Number.isFinite(Number(opts.amountPkr)) && Number(opts.amountPkr) >= 0 ? Number(opts.amountPkr) : defaultAmount
+    Number.isFinite(Number(opts.amountPkr)) && Number(opts.amountPkr) >= 0
+      ? Number(opts.amountPkr)
+      : onetimePkr
 
   // Duplicate (method, reference) rejection — unique index guards this too.
   const dup = await prisma.payment.findFirst({ where: { method, reference } })
@@ -144,29 +157,26 @@ export async function unlockUser(opts: { userId: string; note: string; actorId: 
   })
 }
 
-export async function updatePrices(opts: { monthlyPkr: number; yearlyPkr: number; actorId: string }) {
-  const monthly = Number(opts.monthlyPkr)
-  const yearly = Number(opts.yearlyPkr)
-  if (!Number.isFinite(monthly) || monthly < 0) throw new PaywallAdminError('Invalid monthly price')
-  if (!Number.isFinite(yearly) || yearly < 0) throw new PaywallAdminError('Invalid yearly price')
+export async function updatePrices(opts: { onetimePkr: number; actorId: string }) {
+  const onetime = Number(opts.onetimePkr)
+  if (!Number.isFinite(onetime) || onetime < 0) throw new PaywallAdminError('Invalid price')
 
+  const value = String(Math.round(onetime))
   await prisma.$transaction(async (tx) => {
-    await tx.settings.upsert({
-      where: { key: 'monthly_price_pkr' },
-      create: { key: 'monthly_price_pkr', value: String(Math.round(monthly)) },
-      update: { value: String(Math.round(monthly)) },
-    })
-    await tx.settings.upsert({
-      where: { key: 'yearly_price_pkr' },
-      create: { key: 'yearly_price_pkr', value: String(Math.round(yearly)) },
-      update: { value: String(Math.round(yearly)) },
-    })
+    const keys = [ONETIME_SETTING_KEY, 'monthly_price_pkr', 'yearly_price_pkr']
+    for (const key of keys) {
+      await tx.settings.upsert({
+        where: { key },
+        create: { key, value },
+        update: { value },
+      })
+    }
     await tx.accessAudit.create({
       data: {
         userId: 'system',
         action: 'update_prices',
         actorId: opts.actorId,
-        note: `monthly=${Math.round(monthly)} yearly=${Math.round(yearly)}`,
+        note: `onetime=${Math.round(onetime)}`,
       },
     })
   })

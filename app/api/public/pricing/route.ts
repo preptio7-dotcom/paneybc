@@ -13,19 +13,32 @@ export async function GET() {
       TTL,
       async () => {
         return prisma.settings.findMany({
-          where: { key: { in: ['monthly_price_pkr', 'yearly_price_pkr'] } },
+          where: { key: { in: ['onetime_price_pkr', 'monthly_price_pkr', 'yearly_price_pkr'] } },
         })
       }
     )
 
     const map = new Map(rows.map((r) => [r.key, r.value]))
+    const parse = (raw?: string) => {
+      const n = Number(raw)
+      return raw !== undefined && Number.isFinite(n) && n >= 0 ? n : undefined
+    }
+    const onetimePkr =
+      parse(map.get('onetime_price_pkr')) ??
+      parse(map.get('yearly_price_pkr')) ??
+      parse(map.get('monthly_price_pkr')) ??
+      300
+
     return NextResponse.json({
-      monthlyPkr: Number(map.get('monthly_price_pkr') || '300'),
-      yearlyPkr: Number(map.get('yearly_price_pkr') || '300'),
+      onetimePkr,
+      // Legacy fields kept so older clients don't show stale/hard-coded values mid-deploy.
+      monthlyPkr: onetimePkr,
+      yearlyPkr: onetimePkr,
     })
   } catch {
     // Fallback defaults if settings table not yet migrated
     return NextResponse.json({
+      onetimePkr: 300,
       monthlyPkr: 300,
       yearlyPkr: 300,
     })

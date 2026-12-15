@@ -107,8 +107,8 @@ export async function POST(request: NextRequest) {
     let periodMonths = 0
     if (action === 'approve') {
       const now = new Date()
-      const isMonthly = subscriptionRequest.plan === 'one_month'
-      periodMonths = isMonthly ? 1 : 12
+      // One-time purchase = lifetime access (100 years).
+      periodMonths = 1200
 
       // Paying during the grandfather window extends from the end of the free
       // window, so an early payment is never wasted.
@@ -145,9 +145,9 @@ export async function POST(request: NextRequest) {
       })
 
       // Create payment record linked to this subscription request
-      const planKey = subscriptionRequest.plan === 'one_month' ? 'monthly' : 'yearly'
-      const { monthlyPkr, yearlyPkr } = await getPrices()
-      const amountPkr = subscriptionRequest.plan === 'one_month' ? monthlyPkr : yearlyPkr
+      const planKey = 'onetime'
+      const { onetimePkr } = await getPrices()
+      const amountPkr = onetimePkr
       await prisma.payment.create({
         data: {
           userId: subscriptionRequest.userId,
@@ -189,7 +189,6 @@ export async function POST(request: NextRequest) {
       const emailResult = await sendSubscriptionApprovedEmail(
         subscriptionRequest.user.email,
         subscriptionRequest.user.name,
-        subscriptionRequest.plan,
         amountPkr
       )
       
@@ -209,14 +208,12 @@ export async function POST(request: NextRequest) {
       }
     } else if (action === 'reject') {
       // Send rejection email notification
-      const { monthlyPkr, yearlyPkr } = await getPrices()
-      const rejectedAmount = subscriptionRequest.plan === 'one_month' ? monthlyPkr : yearlyPkr
+      const { onetimePkr } = await getPrices()
       const emailResult = await sendSubscriptionRejectedEmail(
         subscriptionRequest.user.email,
         subscriptionRequest.user.name,
-        subscriptionRequest.plan,
         rejectionReason,
-        rejectedAmount
+        onetimePkr
       )
       
       if (!emailResult.success) {

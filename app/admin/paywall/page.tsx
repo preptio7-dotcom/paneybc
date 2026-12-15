@@ -21,7 +21,8 @@ type AuditLog = {
   createdAt: string
 }
 
-type Prices = { monthlyPkr: number; yearlyPkr: number }
+type Prices = { onetimePkr: number }
+type PaywallFlag = { enabled: boolean; source: 'settings' | 'env' }
 
 const METHODS = ['JazzCash', 'Easypaisa', 'Bank', 'Cash'] as const
 const FILTERS: { key: string; label: string }[] = [
@@ -39,16 +40,16 @@ export default function AdminPaywallPage() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState({ text: '', kind: 'info' as 'info' | 'error' | 'success' })
-  const [prices, setPrices] = useState<Prices>({ monthlyPkr: 300, yearlyPkr: 300 })
+  const [prices, setPrices] = useState<Prices>({ onetimePkr: 300 })
   const [priceEditorOpen, setPriceEditorOpen] = useState(false)
-  const [monthlyInput, setMonthlyInput] = useState('')
-  const [yearlyInput, setYearlyInput] = useState('')
+  const [priceInput, setPriceInput] = useState('')
   const [savingPrices, setSavingPrices] = useState(false)
+  const [flag, setFlag] = useState<PaywallFlag | null>(null)
+  const [flagSaving, setFlagSaving] = useState(false)
 
   // Modals
   const [markPaidOpen, setMarkPaidOpen] = useState(false)
   const [markPaidUserId, setMarkPaidUserId] = useState('')
-  const [markPaidPlan, setMarkPaidPlan] = useState<'monthly' | 'yearly'>('monthly')
   const [markPaidAmount, setMarkPaidAmount] = useState('')
   const [markPaidMethod, setMarkPaidMethod] = useState('JazzCash')
   const [markPaidReference, setMarkPaidReference] = useState('')
@@ -90,17 +91,27 @@ export default function AdminPaywallPage() {
       const res = await fetch('/api/admin/paywall/prices', { credentials: 'include', cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
-        setPrices({ monthlyPkr: Number(data.monthlyPkr) || 300, yearlyPkr: Number(data.yearlyPkr) || 300 })
+        setPrices({ onetimePkr: Number(data.onetimePkr) || 300 })
+      }
+    } catch {}
+  }, [])
+
+  const fetchFlag = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/paywall/flag', { credentials: 'include', cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        setFlag({ enabled: Boolean(data.enabled), source: data.source === 'env' ? 'env' : 'settings' })
       }
     } catch {}
   }, [])
 
   const computePreview = useCallback(() => {
-    const months = markPaidPlan === 'monthly' ? 1 : 12
+    // One-time purchase = lifetime access (100 years).
     const d = new Date()
-    d.setMonth(d.getMonth() + months)
+    d.setMonth(d.getMonth() + 1200)
     return d.toISOString()
-  }, [markPaidPlan])
+  }, [])
 
   useEffect(() => {
     setMarkPaidPreview(computePreview())
@@ -109,7 +120,8 @@ export default function AdminPaywallPage() {
   useEffect(() => {
     fetchQueue()
     fetchPrices()
-  }, [filter, page, pageSize, fetchQueue, fetchPrices])
+    fetchFlag()
+  }, [filter, page, pageSize, fetchQueue, fetchPrices, fetchFlag])
 
   async function api(path: string, body: unknown) {
     const res = await fetch(path, {
@@ -132,7 +144,7 @@ export default function AdminPaywallPage() {
     try {
       await api('/api/admin/paywall/mark-paid', {
         userId: markPaidUserId,
-        plan: markPaidPlan,
+        plan: 'onetime',
         amountPkr: Number(markPaidAmount) || undefined,
         method: markPaidMethod,
         reference: markPaidReference,
@@ -182,14 +194,33 @@ export default function AdminPaywallPage() {
   async function handleUpdatePrices() {
     setSavingPrices(true)
     try {
-      await api('/api/admin/paywall/prices', { monthlyPkr: Number(monthlyInput), yearlyPkr: Number(yearlyInput) })
-      setMsg({ text: 'Prices updated', kind: 'success' })
+      await api('/api/admin/paywall/prices', { onetimePkr: Number(priceInput) })
+      setMsg({ text: 'One-time price updated', kind: 'success' })
       setPriceEditorOpen(false)
       fetchPrices()
     } catch (e) {
       setMsg({ text: String((e as Error)?.message || 'Failed to update prices'), kind: 'error' })
     } finally {
       setSavingPrices(false)
+    }
+  }
+
+  async function handleToggleFlag() {
+    if (!flag) return
+    setFlagSaving(true)
+    try {
+      const enabled = !flag.enabled
+      await api('/api/admin/paywall/flag', { enabled })
+      setFlag({ enabled, source: 'settings' })
+      setMsg({
+        text: enabled ? 'New-user paywall enabled (beta)' : 'New-user paywall disabled',
+        kind: 'success',
+      })
+      fetchQueue()
+    } catch (e) {
+      setMsg({ text: String((e as Error)?.message || 'Failed to toggle paywall'), kind: 'error' })
+    } finally {
+      setFlagSaving(false)
     }
   }
 
@@ -212,8 +243,7 @@ export default function AdminPaywallPage() {
 
   function openMarkPaid(userId: string) {
     setMarkPaidUserId(userId)
-    setMarkPaidPlan('monthly')
-    setMarkPaidAmount(String(prices.monthlyPkr))
+    setMarkPaidAmount(String(prices.onetimePkr))
     setMarkPaidMethod('JazzCash')
     setMarkPaidReference('')
     setMarkPaidPreview(null)
@@ -253,49 +283,76 @@ export default function AdminPaywallPage() {
       <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: '#0B1120' }}>Paywall Access</h1>
-          <p className="text-slate-600 text-sm">Admin-controlled paid access. Feature flag gated: no user-visible change until <code className="font-mono text-xs">PAYWALL_ENFORCED=true</code>.</p>
+          <p className="text-slate-600 text-sm">
+            One-time payment access. Use the beta switch below to turn the new-user paywall on or
+            off instantly — no redeploy needed.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
-              setMonthlyInput(String(prices.monthlyPkr))
-              setYearlyInput(String(prices.yearlyPkr))
+              setPriceInput(String(prices.onetimePkr))
               setPriceEditorOpen((v) => !v)
             }}
             className="px-3 py-1.5 rounded text-sm border border-slate-200 bg-white hover:bg-slate-50"
-            title="Edit default prices"
+            title="Edit the one-time price"
           >
-            Edit prices
+            Edit price
           </button>
           <span className="text-xs text-slate-500">
-            Monthly {prices.monthlyPkr} PKR · Yearly {prices.yearlyPkr} PKR
+            One-time {prices.onetimePkr} PKR
           </span>
         </div>
+      </div>
+
+      {/* Beta feature toggle */}
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold text-slate-700">New-user paywall</p>
+            <span className="text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-700 border border-amber-200 rounded px-1.5 py-0.5">
+              Beta
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+            ON: users who signed up after launch need a one-time payment to start tests.
+            Grandfathered users keep free access until 31 Jan 2027. OFF: everyone gets full
+            access.
+            {flag?.source === 'env'
+              ? ' Currently using the server env default until you toggle it here.'
+              : ''}
+          </p>
+        </div>
+        <button
+          onClick={handleToggleFlag}
+          disabled={!flag || flagSaving}
+          className={`shrink-0 px-4 py-2 rounded-lg text-sm font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${
+            flag?.enabled
+              ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+              : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+          }`}
+        >
+          {flagSaving
+            ? 'Saving…'
+            : flag?.enabled
+              ? 'Enabled — click to disable'
+              : 'Disabled — click to enable'}
+        </button>
       </div>
 
       {priceEditorOpen && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-sm font-semibold text-slate-700 mb-3">
-            Default plan prices (used on the public /pricing page and as mark-paid defaults)
+            One-time price (used on /pricing, /buy-subscription, and as the mark-paid default)
           </p>
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm text-slate-600">
-              Monthly (PKR)
+              Price (PKR)
               <input
                 type="number"
                 min={0}
-                value={monthlyInput}
-                onChange={(e) => setMonthlyInput(e.target.value)}
-                className="mt-1 block w-40 rounded border border-slate-300 px-3 py-1.5 text-sm"
-              />
-            </label>
-            <label className="text-sm text-slate-600">
-              Yearly (PKR)
-              <input
-                type="number"
-                min={0}
-                value={yearlyInput}
-                onChange={(e) => setYearlyInput(e.target.value)}
+                value={priceInput}
+                onChange={(e) => setPriceInput(e.target.value)}
                 className="mt-1 block w-40 rounded border border-slate-300 px-3 py-1.5 text-sm"
               />
             </label>
@@ -304,7 +361,7 @@ export default function AdminPaywallPage() {
               disabled={savingPrices}
               className="px-3 py-1.5 rounded text-sm bg-[#0B1120] text-white disabled:opacity-50"
             >
-              {savingPrices ? 'Saving...' : 'Save prices'}
+              {savingPrices ? 'Saving...' : 'Save price'}
             </button>
             <button
               onClick={() => setPriceEditorOpen(false)}
@@ -409,18 +466,8 @@ export default function AdminPaywallPage() {
           <div className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Plan</label>
-              <div className="flex gap-2">
-                {['monthly', 'yearly'].map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setMarkPaidPlan(p === 'monthly' ? 'monthly' : 'yearly')}
-                    className={`flex-1 py-2 rounded border text-sm font-medium transition ${
-                      markPaidPlan === p ? 'bg-[#0B1120] text-white border-[#0B1120]' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    {p === 'monthly' ? 'Monthly (1 month)' : 'Yearly (12 months)'}
-                  </button>
-                ))}
+              <div className="py-2 px-3 rounded border border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-800">
+                One-time payment — lifetime access
               </div>
             </div>
             <div>
@@ -430,9 +477,9 @@ export default function AdminPaywallPage() {
                 value={markPaidAmount}
                 onChange={e => setMarkPaidAmount(e.target.value)}
                 className="w-full px-3 py-2 rounded border border-slate-300 bg-white focus:border-[#0B1120] focus:ring-1 focus:ring-[#0B1120] outline-none text-sm"
-                placeholder={String(markPaidPlan === 'monthly' ? prices.monthlyPkr : prices.yearlyPkr)}
+                placeholder={String(prices.onetimePkr)}
               />
-              <p className="text-xs text-slate-500">Defaults to plan price from settings; editable per payment.</p>
+              <p className="text-xs text-slate-500">Defaults to the one-time price from settings; editable per payment.</p>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Method</label>

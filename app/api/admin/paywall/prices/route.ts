@@ -27,8 +27,8 @@ export async function POST(request: NextRequest) {
     if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const body = await request.json()
     await updatePrices({
-      monthlyPkr: Number(body.monthlyPkr),
-      yearlyPkr: Number(body.yearlyPkr),
+      // Accept onetimePkr; fall back to the old yearlyPkr field for older clients.
+      onetimePkr: Number(body.onetimePkr ?? body.yearlyPkr),
       actorId: admin.userId,
     })
     return NextResponse.json({ success: true })

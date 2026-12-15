@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { AlertCircle, CheckCircle2, Upload } from 'lucide-react'
 import Link from 'next/link'
@@ -46,24 +45,21 @@ function BuySubscriptionContent() {
   const [selectedPaymentDetails, setSelectedPaymentDetails] = useState<PaymentMethodInfo | null>(null)
   const [paymentProofPreview, setPaymentProofPreview] = useState<string | null>(null)
   const [formData, setFormData] = useState<SubscriptionFormData>({
-    plan: 'one_month',
+    plan: 'lifetime',
     paymentMethodId: '',
     paymentProofFile: null,
     paymentDetails: '',
   })
-  const [prices, setPrices] = useState({ monthlyPkr: 300, yearlyPkr: 300 })
+  const [onetimePkr, setOnetimePkr] = useState(300)
 
-  // Prices come from the admin paywall settings (same source as /pricing)
+  // Price comes from the admin paywall settings (same source as /pricing)
   useEffect(() => {
     let cancelled = false
     fetch('/api/public/pricing', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled) {
-          setPrices({
-            monthlyPkr: Number(data.monthlyPkr) || 300,
-            yearlyPkr: Number(data.yearlyPkr) || 300,
-          })
+          setOnetimePkr(Number(data.onetimePkr) || Number(data.yearlyPkr) || 300)
         }
       })
       .catch(() => {})
@@ -72,10 +68,10 @@ function BuySubscriptionContent() {
     }
   }, [])
 
-  // Update plan from search params when component mounts
+  // Update plan from search params when component mounts (legacy links may send one_month)
   useEffect(() => {
     const plan = searchParams.get('plan')
-    if (plan === 'one_month' || plan === 'lifetime') {
+    if (plan === 'one_month') {
       setFormData(prev => ({ ...prev, plan }))
     }
   }, [searchParams])
@@ -120,8 +116,8 @@ function BuySubscriptionContent() {
   useEffect(() => {
     if (isSubscribed) {
       toast({
-        title: '✅ You Already Have an Active Subscription!',
-        description: 'Ads are disabled on your account. Enjoy!',
+        title: '✅ You Already Have Full Access',
+        description: 'Your account already has access to all practice tests.',
       })
     }
   }, [isSubscribed, toast])
@@ -245,8 +241,8 @@ function BuySubscriptionContent() {
     return null
   }
 
-  const planPrice = (formData.plan === 'one_month' ? prices.monthlyPkr : prices.yearlyPkr).toLocaleString()
-  const planDuration = formData.plan === 'one_month' ? '1 Month' : '12 Months'
+  const planPrice = onetimePkr.toLocaleString()
+  const planDuration = 'One-time payment'
 
   return (
     <main className="min-h-screen bg-background-light py-6 md:py-12">
@@ -259,10 +255,10 @@ function BuySubscriptionContent() {
                 <CheckCircle2 className="w-6 h-6 text-green-600 flex-shrink-0" />
                 <div>
                   <h2 className="text-lg md:text-xl font-bold text-green-900">
-                    ✅ You Already Have an Active Subscription
+                    ✅ You Already Have Full Access
                   </h2>
                   <p className="text-sm text-green-800 mt-1">
-                    Ads are disabled on your account. Enjoy your ad-free experience!
+                    Your account already has access to all practice tests.
                   </p>
                 </div>
               </div>
@@ -279,7 +275,7 @@ function BuySubscriptionContent() {
                 ← Back to Dashboard
               </Link>
               <h1 className="text-2xl md:text-3xl font-bold text-text-dark mt-4 mb-2">Unlock Full Access</h1>
-              <p className="text-text-light text-sm md:text-base">Complete your subscription to unlock full test access and enjoy an ad-free experience</p>
+              <p className="text-text-light text-sm md:text-base">Complete your one-time payment to unlock full test access</p>
             </div>
 
         {/* Plan Summary */}
@@ -289,7 +285,7 @@ function BuySubscriptionContent() {
               <div>
                 <p className="text-sm text-text-light mb-1">Selected Plan</p>
                 <h2 className="text-xl md:text-2xl font-bold text-text-dark">
-                  {formData.plan === 'one_month' ? 'Monthly Premium' : 'Yearly Premium'}
+                  Full Access
                 </h2>
               </div>
               <div className="md:text-right">
@@ -334,27 +330,16 @@ function BuySubscriptionContent() {
                 </div>
               </div>
 
-              {/* Plan Selection */}
+              {/* Plan Summary (one-time only) */}
               <div>
-                <Label className="text-base font-semibold text-text-dark mb-4 block">Subscription Duration</Label>
-                <RadioGroup value={formData.plan} onValueChange={(value: any) => setFormData(prev => ({ ...prev, plan: value }))}>
-                  <div className="space-y-3">
-                    <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
-                      <RadioGroupItem value="one_month" id="plan-monthly" />
-                      <Label htmlFor="plan-monthly" className="cursor-pointer flex-1 mb-0">
-                        <div className="font-semibold text-text-dark">Monthly (PKR {prices.monthlyPkr.toLocaleString()})</div>
-                        <div className="text-xs text-text-light">Full access for 1 month</div>
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-3 p-3 border border-emerald-200 rounded-lg hover:bg-emerald-50 cursor-pointer bg-emerald-50">
-                      <RadioGroupItem value="lifetime" id="plan-yearly" />
-                      <Label htmlFor="plan-yearly" className="cursor-pointer flex-1 mb-0">
-                        <div className="font-semibold text-text-dark">Yearly (PKR {prices.yearlyPkr.toLocaleString()})</div>
-                        <div className="text-xs text-text-light">Full access for 12 months</div>
-                      </Label>
-                    </div>
+                <Label className="text-base font-semibold text-text-dark mb-4 block">Plan</Label>
+                <div className="flex items-center justify-between gap-3 p-4 border border-emerald-200 rounded-lg bg-emerald-50">
+                  <div>
+                    <div className="font-semibold text-text-dark">Full Access — one-time payment</div>
+                    <div className="text-xs text-text-light">Lifetime access to all practice tests</div>
                   </div>
-                </RadioGroup>
+                  <div className="font-bold text-text-dark">PKR {onetimePkr.toLocaleString()}</div>
+                </div>
               </div>
 
               {/* Payment Method Selection */}

@@ -252,6 +252,7 @@ export default function DashboardPage() {
   const [recommendations, setRecommendations] = useState<DashboardRecommendation[]>([])
   const [paywallInfo, setPaywallInfo] = useState<{
     isGrandfathered: boolean
+    enforced: boolean
     paidUntil: string | null
     grandfatheredUntil: string | null
     access: 'full' | 'readonly' | 'blocked' | null
@@ -367,6 +368,7 @@ export default function DashboardPage() {
             isGrandfathered: Boolean(
               data.grandfatheredUntil && new Date(data.grandfatheredUntil) > new Date()
             ),
+            enforced: Boolean(data.enforced),
             paidUntil: data.paidUntil,
             grandfatheredUntil: data.grandfatheredUntil,
             access: data.access,
@@ -898,7 +900,7 @@ export default function DashboardPage() {
   }, [examDate, currentTime])
 
   const grandfatherCountdown = useMemo(() => {
-    if (!paywallInfo?.isGrandfathered) return null
+    if (!paywallInfo?.isGrandfathered || !paywallInfo?.enforced) return null
     const now = new Date()
     const diff = Math.max(0, GRANDFATHER_UNTIL.getTime() - now.getTime())
     if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, expired: true }
@@ -907,7 +909,7 @@ export default function DashboardPage() {
     const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000))
     const seconds = Math.floor((diff % (60 * 1000)) / 1000)
     return { days, hours, minutes, seconds, expired: false }
-  }, [paywallInfo?.isGrandfathered, currentTime])
+  }, [paywallInfo?.isGrandfathered, paywallInfo?.enforced, currentTime])
 
   const prepProgressPercent = useMemo(() => {
     if (!examDate) return 0
@@ -1003,7 +1005,7 @@ export default function DashboardPage() {
 
       <div className="pt-[74px] pb-24 md:pb-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          {paywallInfo?.isGrandfathered && grandfatherCountdown && !grandfatherCountdown.expired && (
+          {paywallInfo?.isGrandfathered && paywallInfo?.enforced && grandfatherCountdown && !grandfatherCountdown.expired && (
             <div className="mb-6">
               <Card className="border border-emerald-100 bg-emerald-50 rounded-2xl p-6">
                 <CardContent className="space-y-3">

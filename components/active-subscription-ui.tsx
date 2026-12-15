@@ -17,7 +17,7 @@ export function ActiveSubscriptionUI({ adsFreeUntil, plan, onCancel }: ActiveSub
   const [isCancelling, setIsCancelling] = useState(false)
 
   const handleCancel = async () => {
-    if (!confirm('Are you sure you want to cancel your subscription? Ads will show again.')) {
+    if (!confirm('Are you sure you want to cancel your access?')) {
       return
     }
 
@@ -56,7 +56,7 @@ export function ActiveSubscriptionUI({ adsFreeUntil, plan, onCancel }: ActiveSub
 
   const adsFreeDate = new Date(adsFreeUntil)
   const daysLeft = Math.ceil((adsFreeDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
-  const planLabel = plan === 'one_month' ? 'Monthly' : 'Yearly'
+  const planLabel = 'One-time'
 
   return (
     <div className="space-y-6">
@@ -69,7 +69,7 @@ export function ActiveSubscriptionUI({ adsFreeUntil, plan, onCancel }: ActiveSub
                 ✅ Active Subscription
               </h2>
               <p className="text-sm text-green-800 mb-4">
-                You have an active {planLabel} subscription. Ads are disabled on your account.
+                You have full access to all practice tests on your account.
               </p>
 
               <div className="bg-white rounded-lg p-4 mb-4 space-y-2">

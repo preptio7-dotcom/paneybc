@@ -16,13 +16,13 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
     const userId = String(body.userId || '').trim()
-    const plan = body.plan === 'yearly' ? 'yearly' : body.plan === 'monthly' ? 'monthly' : null
+    const plan: 'onetime' | 'monthly' | 'yearly' =
+      body.plan === 'monthly' || body.plan === 'yearly' ? body.plan : 'onetime'
     const method = String(body.method || '').trim()
     const reference = String(body.reference || '').trim()
     const amountPkr = body.amountPkr !== undefined && body.amountPkr !== null && body.amountPkr !== '' ? Number(body.amountPkr) : undefined
 
     if (!userId) return NextResponse.json({ error: 'userId required' }, { status: 400 })
-    if (!plan) return NextResponse.json({ error: 'plan must be monthly or yearly' }, { status: 400 })
     if (!method) return NextResponse.json({ error: 'method required' }, { status: 400 })
     if (!reference) return NextResponse.json({ error: 'reference required' }, { status: 400 })
 

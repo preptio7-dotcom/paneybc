@@ -8,7 +8,6 @@ import {
   DialogContent,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Check, Zap, X } from 'lucide-react'
 import Link from 'next/link'
 import { useSubscriptionStatus } from '@/hooks/use-subscription-status'
@@ -19,9 +18,9 @@ export function SubscriptionPopup() {
   const { isSubscribed } = useSubscriptionStatus()
   const [isOpen, setIsOpen] = useState(false)
   const [hasChecked24h, setHasChecked24h] = useState(false)
-  const [prices, setPrices] = useState({ monthlyPkr: 300, yearlyPkr: 300 })
+  const [prices, setPrices] = useState({ onetimePkr: 300 })
 
-  // Prices come from the admin paywall settings (same source as /pricing)
+  // Price comes from the admin paywall settings (same source as /pricing)
   useEffect(() => {
     let cancelled = false
     fetch('/api/public/pricing', { cache: 'no-store' })
@@ -29,8 +28,7 @@ export function SubscriptionPopup() {
       .then((data) => {
         if (!cancelled) {
           setPrices({
-            monthlyPkr: Number(data.monthlyPkr) || 300,
-            yearlyPkr: Number(data.yearlyPkr) || 300,
+            onetimePkr: Number(data.onetimePkr) || Number(data.yearlyPkr) || 300,
           })
         }
       })
@@ -103,93 +101,54 @@ export function SubscriptionPopup() {
         <div className="overflow-y-auto max-h-[85vh] scrollbar-hide">
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 pt-8 pb-6 text-white">
-            <h2 className="text-2xl md:text-3xl font-bold mb-2">Remove Ads & Study Freely</h2>
-            <p className="text-blue-100 text-sm">Go premium for an uninterrupted learning experience</p>
+            <h2 className="text-2xl md:text-3xl font-bold mb-2">Unlock Full Access</h2>
+            <p className="text-blue-100 text-sm">One payment for lifetime access to all practice tests</p>
           </div>
 
           {/* Content */}
           <div className="px-6 py-6 space-y-6">
-            {/* Plans Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Monthly Plan */}
-              <Link href={`/buy-subscription?plan=one_month`} className="block">
-                <div className="relative h-full p-4 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:shadow-lg transition-all cursor-pointer group">
-                  <div className="space-y-3">
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-900">Monthly</h3>
-                      <p className="text-xs text-gray-600">1 month of freedom</p>
-                    </div>
-
-                    <div className="border-t border-gray-200 pt-3">
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-bold text-text-dark">PKR {prices.monthlyPkr.toLocaleString()}</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">Ad-free browsing</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">All features unlocked</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">Cancel anytime</span>
-                      </div>
-                    </div>
-
-                    <Button className="w-full text-xs md:text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold group-hover:shadow-md transition-all">
-                      Choose Now
-                    </Button>
-                  </div>
+            {/* One-time plan */}
+            <Link href="/buy-subscription" className="block">
+              <div className="relative p-5 border-2 border-emerald-500 rounded-xl bg-gradient-to-br from-emerald-50 to-transparent hover:shadow-lg transition-all cursor-pointer group">
+                <div className="absolute -top-3 right-4 bg-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                  <Zap className="w-3 h-3" />
+                  One-time
                 </div>
-              </Link>
 
-              {/* Yearly Plan */}
-              <Link href={`/buy-subscription?plan=lifetime`} className="block">
-                <div className="relative h-full p-4 border-2 border-emerald-500 rounded-xl bg-gradient-to-br from-emerald-50 to-transparent hover:shadow-lg transition-all cursor-pointer group">
-                  <div className="absolute -top-3 right-4 bg-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
-                    <Zap className="w-3 h-3" />
-                    Best
+                <div className="space-y-3 pt-1">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900">Full Access</h3>
+                    <p className="text-xs text-gray-600">Lifetime access to every practice test</p>
                   </div>
 
-                  <div className="space-y-3 pt-2">
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-900">Yearly</h3>
-                      <p className="text-xs text-gray-600">12 months of access</p>
+                  <div className="border-t border-emerald-200 pt-3">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-bold text-emerald-600">PKR {prices.onetimePkr.toLocaleString()}</span>
+                      <span className="text-xs text-gray-600">one-time</span>
                     </div>
-
-                    <div className="border-t border-emerald-200 pt-3">
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-bold text-emerald-600">PKR {prices.yearlyPkr.toLocaleString()}</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">12 months access</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">All features unlocked</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">One-time payment</span>
-                      </div>
-                    </div>
-
-                    <Button className="w-full text-xs md:text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold group-hover:shadow-md transition-all">
-                      Choose Now
-                    </Button>
                   </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-start gap-2">
+                      <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                      <span className="text-xs text-gray-700">All practice tests & mock tests</span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                      <span className="text-xs text-gray-700">Progress saved</span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                      <span className="text-xs text-gray-700">No recurring charges</span>
+                    </div>
+                  </div>
+
+                  <Button className="w-full text-xs md:text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold group-hover:shadow-md transition-all">
+                    Get Full Access
+                  </Button>
                 </div>
-              </Link>
-            </div>
+              </div>
+            </Link>
 
             {/* Footer */}
             <div className="pt-4 border-t border-gray-200">

@@ -46,10 +46,10 @@ export default function PrivacyPage() {
                                     <li>To send you administrative information.</li>
                                     <li>To provide you with the Services and track your progress.</li>
                                     <li>To respond to user inquiries and offer support.</li>
-                                    <li>To process subscription requests and manage your subscription status (Monthly or Yearly plans).</li>
+                                    <li>To process subscription requests and manage your access status (one-time full-access plan).</li>
                                     <li>To verify payment proof and approve/reject subscription requests.</li>
                                     <li>To communicate subscription status updates, approvals, and rejections via email.</li>
-                                    <li>To enable ad-free experience for subscribed users.</li>
+                                    <li>To provide full test access for subscribed users.</li>
                                 </ul>
                             </section>
 
@@ -63,14 +63,14 @@ export default function PrivacyPage() {
                             <section>
                                 <h2 className="text-xl font-bold text-text-dark mb-4">5. Payment & Subscription Processing</h2>
                                 <p>
-                                    When you subscribe to Preptio's premium plans (Monthly or Yearly), we collect payment proof to verify your payment. This information is used solely for subscription verification and approval purposes.
+                                    When you purchase Preptio's one-time full access, we collect payment proof to verify your payment. This information is used solely for subscription verification and approval purposes.
                                 </p>
                                 <ul className="list-disc pl-6 space-y-2">
                                     <li><strong>Payment Proof Storage:</strong> Payment proofs are uploaded to our secure cloud storage (Cloudflare R2) and accessible only to authorized administrators for verification.</li>
-                                    <li><strong>Subscription Status:</strong> Your subscription status (pending, approved, rejected, or cancelled) is tracked in our system to manage ad-free access and feature availability.</li>
+                                    <li><strong>Subscription Status:</strong> Your subscription status (pending, approved, rejected, or cancelled) is tracked in our system to manage full access and feature availability.</li>
                                     <li><strong>Payment Methods:</strong> We support Nayapay, Easypaisa, and Bank Transfer. We do not store payment card information directly; payment proofs serve as verification.</li>
                                     <li><strong>Admin Review:</strong> Our admin team manually verifies payment proofs and notifies you of approval or rejection via email.</li>
-                                    <li><strong>Subscription Cancellation:</strong> You may cancel your subscription anytime. Once cancelled, ad-free access will be disabled and normal operation resumes.</li>
+                                    <li><strong>Subscription Cancellation:</strong> You may cancel your subscription anytime. Once cancelled, paid access will be disabled and normal operation resumes.</li>
                                 </ul>
                             </section>
 

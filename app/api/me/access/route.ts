@@ -2,8 +2,9 @@ export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { effectiveAccess, isPaywallEnforced } from '@/lib/access'
-import { GRANDFATHER_UNTIL } from '@/lib/config'
+import { effectiveAccess } from '@/lib/access'
+import { isPaywallEnforced } from '@/lib/paywall-flag'
+import { GRANDFATHER_UNTIL, LAUNCH_AT } from '@/lib/config'
 import { PAYWALL_COPY } from '@/lib/copy'
 
 export async function GET(request: Request) {
@@ -25,15 +26,23 @@ export async function GET(request: Request) {
     const row = accessRow
       ? { status: accessRow.status as any, paidUntil: accessRow.paidUntil, grandfatheredUntil: accessRow.grandfatheredUntil, hasHistory }
       : null
-    const access = effectiveAccess(row, new Date(), user.createdAt)
-    const enforced = isPaywallEnforced()
+    const now = new Date()
+    const access = effectiveAccess(row, now, user.createdAt)
+    const enforced = await isPaywallEnforced()
+    // Only expose the grandfather deadline for users who actually qualify.
+    const defaultGrandfathered =
+      !accessRow &&
+      user.createdAt.getTime() < LAUNCH_AT.getTime() &&
+      GRANDFATHER_UNTIL.getTime() > now.getTime()
+    const grandfatheredUntil =
+      accessRow?.grandfatheredUntil ?? (defaultGrandfathered ? GRANDFATHER_UNTIL : null)
 
     return NextResponse.json({
       access: enforced ? access : 'full',
       enforced,
       rawAccess: access,
       paidUntil: accessRow?.paidUntil ?? null,
-      grandfatheredUntil: accessRow?.grandfatheredUntil ?? GRANDFATHER_UNTIL,
+      grandfatheredUntil,
       copy: PAYWALL_COPY,
     })
   } catch (error: any) {

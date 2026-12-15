@@ -14,12 +14,11 @@ const transporter = nodemailer.createTransport({
 export async function sendSubscriptionApprovedEmail(
   userEmail: string,
   userName: string,
-  plan: 'one_month' | 'lifetime',
   amountPkr?: number
 ) {
   const priceSuffix = amountPkr != null ? ` (PKR ${amountPkr.toLocaleString()})` : ''
-  const planLabel = plan === 'one_month' ? `1 Month${priceSuffix}` : `Yearly${priceSuffix}`
-  const planDuration = plan === 'one_month' ? '1 month' : '12 months'
+  const planLabel = `One-time${priceSuffix}`
+  const planDuration = 'Lifetime access'
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -50,13 +49,13 @@ export async function sendSubscriptionApprovedEmail(
         </div>
 
         <p style="font-size: 14px; color: #555; line-height: 1.6; margin-top: 20px;">
-          <strong>✓ Ads have been disabled on your account</strong><br/>
-          You can now enjoy Preptio without advertisements. Just refresh your page or log out and log back in to see the changes take effect.
+          <strong>✓ Your full access has been activated</strong><br/>
+          You can now use all Preptio practice tests and features. Just refresh your page or log out and log back in to see the changes take effect.
         </p>
 
         <div style="background: #f0f7ff; border: 1px solid #0284c7; border-radius: 4px; padding: 15px; margin: 20px 0;">
           <p style="margin: 0; color: #0284c7; font-size: 13px;">
-            <strong>💡 Tip:</strong> Log out and log back in to immediately apply the ad-free experience across all pages.
+            <strong>💡 Tip:</strong> Log out and log back in if the access does not appear immediately.
           </p>
         </div>
 
@@ -85,7 +84,7 @@ Plan: ${planLabel}
 Duration: ${planDuration}
 Status: Active
 
-Ads have been disabled on your account. You can now enjoy Preptio without advertisements. 
+Your full access has been activated. You can now use all Preptio practice tests and features.
 Just refresh your page or log out and log back in to see the changes take effect.
 
 If you have any questions or need support, feel free to contact us.
@@ -120,12 +119,11 @@ If you have any questions or need support, feel free to contact us.
 export async function sendSubscriptionRejectedEmail(
   userEmail: string,
   userName: string,
-  plan: 'one_month' | 'lifetime',
   rejectionReason: string,
   amountPkr?: number
 ) {
   const priceSuffix = amountPkr != null ? ` (PKR ${amountPkr.toLocaleString()})` : ''
-  const planLabel = plan === 'one_month' ? `1 Month${priceSuffix}` : `Yearly${priceSuffix}`
+  const planLabel = `One-time${priceSuffix}`
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">

@@ -65,7 +65,3 @@ export function effectiveAccess(row: AccessContext | null, now: Date = new Date(
   // 5. Otherwise → 'blocked'
   return 'blocked'
 }
-
-export function isPaywallEnforced(): boolean {
-  return process.env.PAYWALL_ENFORCED === 'true'
-}
