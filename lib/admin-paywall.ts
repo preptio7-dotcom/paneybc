@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { GRANDFATHER_UNTIL, LAUNCH_AT } from '@/lib/config'
 import { computePaidUntil } from '@/lib/paywall-dates'
+import { invalidateCache } from '@/lib/cache'
 
 export class PaywallAdminError extends Error {
   status: number
@@ -169,6 +170,9 @@ export async function updatePrices(opts: { monthlyPkr: number; yearlyPkr: number
       },
     })
   })
+
+  // Drop the public pricing cache so /pricing reflects the new values immediately.
+  invalidateCache('public:pricing')
 }
 
 export async function getPrices() {
