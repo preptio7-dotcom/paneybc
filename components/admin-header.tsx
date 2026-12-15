@@ -93,6 +93,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Subscriptions', href: '/admin/subscriptions', icon: CreditCard },
       { label: 'Payment Methods', href: '/admin/payment-methods', icon: CreditCard },
+      { label: 'Paywall Access', href: '/admin/paywall', icon: Lock },
     ],
   },
   {
@@ -139,6 +140,7 @@ const ADMIN_TITLE_OVERRIDES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/admin\/users$/, title: 'User Management' },
   { match: /^\/admin\/referrals$/, title: 'Ambassador Referrals' },
   { match: /^\/admin\/subscriptions$/, title: 'Subscription Requests' },
+  { match: /^\/admin\/paywall$/, title: 'Paywall Access & Prices' },
   { match: /^\/admin\/payment-methods$/, title: 'Payment Methods' },
   { match: /^\/admin\/organizations$/, title: 'Organizations' },
   { match: /^\/admin\/email-campaigns$/, title: 'Email Campaigns' },

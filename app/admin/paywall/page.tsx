@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AdminHeader } from '@/components/admin-header'
 
 type QueueItem = {
   userId: string
@@ -39,6 +40,10 @@ export default function AdminPaywallPage() {
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState({ text: '', kind: 'info' as 'info' | 'error' | 'success' })
   const [prices, setPrices] = useState<Prices>({ monthlyPkr: 300, yearlyPkr: 300 })
+  const [priceEditorOpen, setPriceEditorOpen] = useState(false)
+  const [monthlyInput, setMonthlyInput] = useState('')
+  const [yearlyInput, setYearlyInput] = useState('')
+  const [savingPrices, setSavingPrices] = useState(false)
 
   // Modals
   const [markPaidOpen, setMarkPaidOpen] = useState(false)
@@ -175,16 +180,16 @@ export default function AdminPaywallPage() {
   }
 
   async function handleUpdatePrices() {
-    const m = window.prompt('Monthly default price (PKR):', String(prices.monthlyPkr))
-    if (m == null) return
-    const y = window.prompt('Yearly default price (PKR):', String(prices.yearlyPkr))
-    if (y == null) return
+    setSavingPrices(true)
     try {
-      await api('/api/admin/paywall/prices', { monthlyPkr: Number(m), yearlyPkr: Number(y) })
+      await api('/api/admin/paywall/prices', { monthlyPkr: Number(monthlyInput), yearlyPkr: Number(yearlyInput) })
       setMsg({ text: 'Prices updated', kind: 'success' })
+      setPriceEditorOpen(false)
       fetchPrices()
     } catch (e) {
       setMsg({ text: String((e as Error)?.message || 'Failed to update prices'), kind: 'error' })
+    } finally {
+      setSavingPrices(false)
     }
   }
 
@@ -242,7 +247,9 @@ export default function AdminPaywallPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <>
+      <AdminHeader />
+      <div className="p-6 max-w-7xl mx-auto">
       <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: '#0B1120' }}>Paywall Access</h1>
@@ -250,15 +257,64 @@ export default function AdminPaywallPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={handleUpdatePrices}
+            onClick={() => {
+              setMonthlyInput(String(prices.monthlyPkr))
+              setYearlyInput(String(prices.yearlyPkr))
+              setPriceEditorOpen((v) => !v)
+            }}
             className="px-3 py-1.5 rounded text-sm border border-slate-200 bg-white hover:bg-slate-50"
             title="Edit default prices"
           >
             Edit prices
           </button>
-          <span className="text-xs text-slate-500">default: {prices.monthlyPkr} / {prices.yearlyPkr} PKR</span>
+          <span className="text-xs text-slate-500">
+            Monthly {prices.monthlyPkr} PKR · Yearly {prices.yearlyPkr} PKR
+          </span>
         </div>
       </div>
+
+      {priceEditorOpen && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-sm font-semibold text-slate-700 mb-3">
+            Default plan prices (used on the public /pricing page and as mark-paid defaults)
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm text-slate-600">
+              Monthly (PKR)
+              <input
+                type="number"
+                min={0}
+                value={monthlyInput}
+                onChange={(e) => setMonthlyInput(e.target.value)}
+                className="mt-1 block w-40 rounded border border-slate-300 px-3 py-1.5 text-sm"
+              />
+            </label>
+            <label className="text-sm text-slate-600">
+              Yearly (PKR)
+              <input
+                type="number"
+                min={0}
+                value={yearlyInput}
+                onChange={(e) => setYearlyInput(e.target.value)}
+                className="mt-1 block w-40 rounded border border-slate-300 px-3 py-1.5 text-sm"
+              />
+            </label>
+            <button
+              onClick={handleUpdatePrices}
+              disabled={savingPrices}
+              className="px-3 py-1.5 rounded text-sm bg-[#0B1120] text-white disabled:opacity-50"
+            >
+              {savingPrices ? 'Saving...' : 'Save prices'}
+            </button>
+            <button
+              onClick={() => setPriceEditorOpen(false)}
+              className="px-3 py-1.5 rounded text-sm border border-slate-200 bg-white hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {msg.text && (
         <div className={`mb-4 p-3 rounded text-sm border ${
@@ -465,6 +521,7 @@ export default function AdminPaywallPage() {
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </>
   )
 }
