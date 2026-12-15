@@ -11,6 +11,7 @@ import { GRANDFATHER_UNTIL } from '@/lib/config'
 import { useAuth } from '@/lib/auth-context'
 
 type Prices = { monthlyPkr: number; yearlyPkr: number }
+const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
 export default function PricingPage() {
   const { user, loading: authLoading } = useAuth()
@@ -24,6 +25,7 @@ export default function PricingPage() {
     seconds: 0,
   })
 
+  // Fetch public pricing prices (no auth needed)
   useEffect(() => {
     let cancelled = false
     fetch('/api/public/pricing', { cache: 'no-store' })
@@ -31,9 +33,12 @@ export default function PricingPage() {
       .then((data) => {
         if (!cancelled) {
           setPrices({ monthlyPkr: data.monthlyPkr ?? 300, yearlyPkr: data.yearlyPkr ?? 300 })
+          setLoading(false)
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setLoading(false)
+      })
     return () => { cancelled = true }
   }, [])
 
@@ -48,34 +53,27 @@ export default function PricingPage() {
         return
       }
       const days = Math.floor(diff / (1000 * 60 * 60 * 24))
-      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
-      const minutes = Math.floor((diff / (1000 * 60)) % 60)
-      const seconds = Math.floor((diff / 1000) % 60)
+      const hours = Math.floor((diff % ONE_DAY_MS) / (60 * 60 * 1000))
+      const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000))
+      const seconds = Math.floor((diff % (60 * 1000)) / 1000)
       setCountdown({ days, hours, minutes, seconds })
     }, 1000)
     return () => clearInterval(interval)
   }, [])
 
-  // Check user access when logged in
-  useEffect(() => {
-    if (!authLoading && user) {
-      fetch('/api/me/access', { credentials: 'include', cache: 'no-store' })
-        .then((res) => res.json())
-        .then((data) => setAccess(data.access))
-        .catch(() => setAccess(null))
-    } else if (!authLoading && !user) {
-      setAccess(null)
-    }
-  }, [authLoading, user])
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
-  // Show loading until auth + prices ready
-  if (authLoading || loading) {
-    return (
-      <div className="min-h-screen bg-background-light flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-green"></div>
-      </div>
-    )
-  }
+  // Check user access when logged in (non-blocking)
+  useEffect(() => {
+    if (!user) {
+      setAccess(null)
+      return
+    }
+    fetch('/api/me/access', { credentials: 'include', cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => setAccess(data.access))
+      .catch(() => setAccess(null))
+  }, [user])
 
   const isLoggedIn = Boolean(user)
   const hasFullAccess = access === 'full'
@@ -86,11 +84,9 @@ export default function PricingPage() {
       return
     }
     if (hasFullAccess) {
-      // Already have access — redirect to dashboard or show message
       window.location.href = '/dashboard'
       return
     }
-    // Logged in but no access — redirect to demo/questions where paywall will show
     window.location.href = '/demo'
   }
 
