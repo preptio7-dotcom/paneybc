@@ -37,6 +37,7 @@ import { getDateKeyInTimezone, getStreakResetLabel, type StreakResetTimezone } f
 import { trackSubjectActionClick } from '@/lib/client-analytics'
 import { PRACTICE_LABELS, SUBJECT_TEST_MODES } from '@/lib/practice-modes'
 import { BAE_VOL1_CODE, BAE_VOL2_CODE, calculateBaeTimeAllowedMinutes } from '@/lib/bae-mock'
+import { GRANDFATHER_UNTIL } from '@/lib/config'
 
 interface SubjectStat {
   code: string
@@ -249,6 +250,13 @@ export default function DashboardPage() {
   const [showQafbAnalysis, setShowQafbAnalysis] = useState(false)
   const [qafbMockComingSoon, setQafbMockComingSoon] = useState(false)
   const [recommendations, setRecommendations] = useState<DashboardRecommendation[]>([])
+  const [paywallInfo, setPaywallInfo] = useState<{
+    isGrandfathered: boolean
+    paidUntil: string | null
+    grandfatheredUntil: string | null
+    access: 'full' | 'readonly' | 'blocked' | null
+  } | null>(null)
+  const [paywallLoading, setPaywallLoading] = useState(true)
   const [recommendationsLoading, setRecommendationsLoading] = useState(false)
   const [recommendationsError, setRecommendationsError] = useState<string | null>(null)
   const [showPerformanceAnalytics, setShowPerformanceAnalytics] = useState(false)
@@ -344,6 +352,36 @@ export default function DashboardPage() {
 
     void loadSettings()
   }, [user?.role, user?.studentRole])
+
+  useEffect(() => {
+    const loadPaywallInfo = async () => {
+      if (!user?.id) {
+        setPaywallLoading(false)
+        return
+      }
+      try {
+        const response = await fetch('/api/me/access', { credentials: 'include', cache: 'no-store' })
+        if (response.ok) {
+          const data = await response.json()
+          setPaywallInfo({
+            isGrandfathered: Boolean(
+              data.grandfatheredUntil && new Date(data.grandfatheredUntil) > new Date()
+            ),
+            paidUntil: data.paidUntil,
+            grandfatheredUntil: data.grandfatheredUntil,
+            access: data.access,
+          })
+        } else {
+          setPaywallInfo(null)
+        }
+      } catch {
+        setPaywallInfo(null)
+      } finally {
+        setPaywallLoading(false)
+      }
+    }
+    loadPaywallInfo()
+  }, [user?.id])
 
   useEffect(() => {
     const timer = window.setInterval(() => setCurrentTime(Date.now()), 1000)
@@ -859,6 +897,18 @@ export default function DashboardPage() {
     return { days, hours, minutes, seconds, totalMs: diff }
   }, [examDate, currentTime])
 
+  const grandfatherCountdown = useMemo(() => {
+    if (!paywallInfo?.isGrandfathered) return null
+    const now = new Date()
+    const diff = Math.max(0, GRANDFATHER_UNTIL.getTime() - now.getTime())
+    if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, expired: true }
+    const days = Math.floor(diff / ONE_DAY_MS)
+    const hours = Math.floor((diff % ONE_DAY_MS) / (60 * 60 * 1000))
+    const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000))
+    const seconds = Math.floor((diff % (60 * 1000)) / 1000)
+    return { days, hours, minutes, seconds, expired: false }
+  }, [paywallInfo?.isGrandfathered, currentTime])
+
   const prepProgressPercent = useMemo(() => {
     if (!examDate) return 0
     const target = new Date(`${examDate}T23:59:59`).getTime()
@@ -953,6 +1003,46 @@ export default function DashboardPage() {
 
       <div className="pt-[74px] pb-24 md:pb-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {paywallInfo?.isGrandfathered && grandfatherCountdown && !grandfatherCountdown.expired && (
+            <div className="mb-6">
+              <Card className="border border-emerald-100 bg-emerald-50 rounded-2xl p-6">
+                <CardContent className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0">
+                      🎓
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-emerald-800 text-sm">
+                        Free access until 31 January 2027
+                      </h3>
+                      <p className="text-emerald-700 text-xs leading-relaxed">
+                        You&apos;re grandfathered — free dashboard access until{' '}
+                        <span className="font-bold">{new Date(GRANDFATHER_UNTIL).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                        . Your progress is always saved.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 text-xs font-mono text-emerald-700 mt-3">
+                    <span>Free access ends in:</span>{' '}
+                    <span className="font-bold">
+                      {String(grandfatherCountdown.days).padStart(2, '0')}d{' '}
+                      {String(grandfatherCountdown.hours).padStart(2, '0')}h{' '}
+                      {String(grandfatherCountdown.minutes).padStart(2, '0')}m{' '}
+                      {String(grandfatherCountdown.seconds).padStart(2, '0')}s
+                    </span>
+                  </div>
+                  <div className="mt-4 flex justify-center">
+                    <Button
+                      asChild
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium py-2 px-4"
+                    >
+                      <Link href="/pricing">Choose a plan now</Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
           {adsLoaded && adsEnabled && adContent?.dashboard && (
             <div className="pt-6 mb-6">
               <AdSlot
