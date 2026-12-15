@@ -60,8 +60,9 @@ export async function markPaid(opts: {
       throw new PaywallAdminError('User is locked. Unlock first before marking paid.', 400)
     }
 
-    // Early renewal extends from current paid_until if still valid, otherwise from now.
-    const newPaidUntil = computePaidUntil(currentPaidUntil, now, periodMonths)
+    // Early renewal extends from current paid_until if still valid; paying during the
+    // grandfather window extends from the end of that free window (payment never wasted).
+    const newPaidUntil = computePaidUntil(currentPaidUntil, now, periodMonths, access?.grandfatheredUntil ?? null)
 
     await tx.payment.create({
       data: {

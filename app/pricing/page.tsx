@@ -11,13 +11,27 @@ import { GRANDFATHER_UNTIL } from '@/lib/config'
 import { useAuth } from '@/lib/auth-context'
 
 type Prices = { monthlyPkr: number; yearlyPkr: number }
+
+type AccessInfo = {
+  access: 'full' | 'readonly' | 'blocked'
+  paidUntil: string | null
+  grandfatheredUntil: string | null
+}
+
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
 
+function formatDate(value: string | Date) {
+  return new Date(value).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
 export default function PricingPage() {
-  const { user, loading: authLoading } = useAuth()
+  const { user } = useAuth()
   const [prices, setPrices] = useState<Prices>({ monthlyPkr: 300, yearlyPkr: 300 })
-  const [access, setAccess] = useState<'full' | 'readonly' | 'blocked' | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [accessInfo, setAccessInfo] = useState<AccessInfo | null>(null)
   const [countdown, setCountdown] = useState({
     days: 0,
     hours: 0,
@@ -33,13 +47,12 @@ export default function PricingPage() {
       .then((data) => {
         if (!cancelled) {
           setPrices({ monthlyPkr: data.monthlyPkr ?? 300, yearlyPkr: data.yearlyPkr ?? 300 })
-          setLoading(false)
         }
       })
-      .catch(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // Countdown to grandfather deadline
@@ -52,7 +65,7 @@ export default function PricingPage() {
         clearInterval(interval)
         return
       }
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+      const days = Math.floor(diff / ONE_DAY_MS)
       const hours = Math.floor((diff % ONE_DAY_MS) / (60 * 60 * 1000))
       const minutes = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000))
       const seconds = Math.floor((diff % (60 * 1000)) / 1000)
@@ -61,33 +74,46 @@ export default function PricingPage() {
     return () => clearInterval(interval)
   }, [])
 
-  const ONE_DAY_MS = 24 * 60 * 60 * 1000
-
   // Check user access when logged in (non-blocking)
   useEffect(() => {
     if (!user) {
-      setAccess(null)
+      setAccessInfo(null)
       return
     }
     fetch('/api/me/access', { credentials: 'include', cache: 'no-store' })
       .then((res) => res.json())
-      .then((data) => setAccess(data.access))
-      .catch(() => setAccess(null))
+      .then((data) => {
+        setAccessInfo({
+          access: data.access,
+          paidUntil: data.paidUntil ?? null,
+          grandfatheredUntil: data.grandfatheredUntil ?? null,
+        })
+      })
+      .catch(() => setAccessInfo(null))
   }, [user])
 
   const isLoggedIn = Boolean(user)
-  const hasFullAccess = access === 'full'
+  const now = Date.now()
+  const isPaid = Boolean(
+    accessInfo?.paidUntil && new Date(accessInfo.paidUntil).getTime() > now
+  )
+  const isGrandfathered = Boolean(
+    accessInfo?.grandfatheredUntil && new Date(accessInfo.grandfatheredUntil).getTime() > now
+  )
+  // Grandfathered users still have free access, but must be able to pay early.
+  const hasPaidAccess = isLoggedIn && isPaid
 
   const handleChoosePlan = (plan: 'monthly' | 'yearly') => {
     if (!isLoggedIn) {
       window.location.href = '/auth/login'
       return
     }
-    if (hasFullAccess) {
+    if (isPaid) {
       window.location.href = '/dashboard'
       return
     }
-    window.location.href = '/demo'
+    const buyPlan = plan === 'monthly' ? 'one_month' : 'lifetime'
+    window.location.href = `/buy-subscription?plan=${buyPlan}`
   }
 
   return (
@@ -109,13 +135,13 @@ export default function PricingPage() {
         {countdown.days > 0 || countdown.hours > 0 || countdown.minutes > 0 || countdown.seconds > 0 ? (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
             <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-6 text-center sm:text-left">
-              <div className="flex items-center justify-center sm:flex-start sm:justify-start gap-3 mb-2">
+              <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
                 <span className="text-emerald-700">🎓</span>
                 <span className="font-semibold text-emerald-800 text-sm">
                   {PRICING_COPY.grandfatherBanner}
                 </span>
               </div>
-              <div className="flex items-center justify-center sm:flex-start sm:justify-start gap-2 mt-2">
+              <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
                 <span className="text-xs font-bold text-emerald-700">
                   {PRICING_COPY.grandfatherCountdownPrefix}
                 </span>
@@ -175,9 +201,9 @@ export default function PricingPage() {
                 <Button
                   className="w-full bg-primary-green text-white hover:bg-green-800 text-sm font-medium py-3"
                   onClick={() => handleChoosePlan('monthly')}
-                  disabled={isLoggedIn && hasFullAccess}
+                  disabled={hasPaidAccess}
                 >
-                  {isLoggedIn && hasFullAccess ? 'You have access' : PRICING_COPY.ctaMonthly}
+                  {hasPaidAccess ? 'You have access' : PRICING_COPY.ctaMonthly}
                 </Button>
               </CardFooter>
             </Card>
@@ -212,26 +238,40 @@ export default function PricingPage() {
                 <Button
                   className="w-full bg-primary-green text-white hover:bg-green-800 text-sm font-medium py-3"
                   onClick={() => handleChoosePlan('yearly')}
-                  disabled={isLoggedIn && hasFullAccess}
+                  disabled={hasPaidAccess}
                 >
-                  {isLoggedIn && hasFullAccess ? 'You have access' : PRICING_COPY.ctaYearly}
+                  {hasPaidAccess ? 'You have access' : PRICING_COPY.ctaYearly}
                 </Button>
               </CardFooter>
             </Card>
           </div>
 
-          {/* Logged in but no access message */}
-          {isLoggedIn && !hasFullAccess && (
+          {/* Grandfathered user: free access now, can pay early */}
+          {isLoggedIn && isGrandfathered && !isPaid && (
+            <div className="mt-12 rounded-xl border border-emerald-100 bg-emerald-50 p-6 text-center">
+              <p className="font-semibold text-emerald-800 text-sm mb-2">
+                You have free access until {formatDate(accessInfo?.grandfatheredUntil ?? GRANDFATHER_UNTIL)}.
+              </p>
+              <p className="text-emerald-700 text-xs">
+                You can pay now — your paid plan starts after your free access ends, so you lose nothing.
+                Your progress is always saved.
+              </p>
+            </div>
+          )}
+
+          {/* Logged in but no free/paid access */}
+          {isLoggedIn && !isPaid && !isGrandfathered && (
             <div className="mt-12 rounded-xl border border-amber-100 bg-amber-50 p-6 text-center">
               <p className="font-semibold text-amber-800 text-sm mb-2">
-                You don't have active access yet. Make a payment and share your transaction reference with support to activate.
+                You don&apos;t have active access yet. Make a payment and share your transaction reference
+                with support to activate.
               </p>
               <Button
                 variant="outline"
                 asChild
                 className="border-amber-200 text-amber-700 hover:bg-amber-100"
               >
-                <Link href="/demo">Go to Demo</Link>
+                <Link href="/buy-subscription">Buy subscription</Link>
               </Button>
             </div>
           )}
