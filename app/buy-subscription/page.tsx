@@ -51,6 +51,26 @@ function BuySubscriptionContent() {
     paymentProofFile: null,
     paymentDetails: '',
   })
+  const [prices, setPrices] = useState({ monthlyPkr: 300, yearlyPkr: 300 })
+
+  // Prices come from the admin paywall settings (same source as /pricing)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/public/pricing', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled) {
+          setPrices({
+            monthlyPkr: Number(data.monthlyPkr) || 300,
+            yearlyPkr: Number(data.yearlyPkr) || 300,
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Update plan from search params when component mounts
   useEffect(() => {
@@ -225,8 +245,8 @@ function BuySubscriptionContent() {
     return null
   }
 
-  const planPrice = formData.plan === 'one_month' ? '200' : '1,200'
-  const planDuration = formData.plan === 'one_month' ? '1 Month' : 'Lifetime'
+  const planPrice = (formData.plan === 'one_month' ? prices.monthlyPkr : prices.yearlyPkr).toLocaleString()
+  const planDuration = formData.plan === 'one_month' ? '1 Month' : '12 Months'
 
   return (
     <main className="min-h-screen bg-background-light py-6 md:py-12">
@@ -258,8 +278,8 @@ function BuySubscriptionContent() {
               <Link href="/dashboard" className="text-blue-600 hover:text-blue-700 text-sm font-medium">
                 ← Back to Dashboard
               </Link>
-              <h1 className="text-2xl md:text-3xl font-bold text-text-dark mt-4 mb-2">Remove Ads</h1>
-              <p className="text-text-light text-sm md:text-base">Complete your subscription to enjoy an ad-free experience</p>
+              <h1 className="text-2xl md:text-3xl font-bold text-text-dark mt-4 mb-2">Unlock Full Access</h1>
+              <p className="text-text-light text-sm md:text-base">Complete your subscription to unlock full test access and enjoy an ad-free experience</p>
             </div>
 
         {/* Plan Summary */}
@@ -269,7 +289,7 @@ function BuySubscriptionContent() {
               <div>
                 <p className="text-sm text-text-light mb-1">Selected Plan</p>
                 <h2 className="text-xl md:text-2xl font-bold text-text-dark">
-                  {planDuration === 'Lifetime' ? 'Lifetime Premium' : 'Monthly Premium'}
+                  {formData.plan === 'one_month' ? 'Monthly Premium' : 'Yearly Premium'}
                 </h2>
               </div>
               <div className="md:text-right">
@@ -322,15 +342,15 @@ function BuySubscriptionContent() {
                     <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
                       <RadioGroupItem value="one_month" id="plan-monthly" />
                       <Label htmlFor="plan-monthly" className="cursor-pointer flex-1 mb-0">
-                        <div className="font-semibold text-text-dark">Monthly (PKR 200)</div>
-                        <div className="text-xs text-text-light">Ad-free for 1 month</div>
+                        <div className="font-semibold text-text-dark">Monthly (PKR {prices.monthlyPkr.toLocaleString()})</div>
+                        <div className="text-xs text-text-light">Full access for 1 month</div>
                       </Label>
                     </div>
                     <div className="flex items-center space-x-3 p-3 border border-emerald-200 rounded-lg hover:bg-emerald-50 cursor-pointer bg-emerald-50">
-                      <RadioGroupItem value="lifetime" id="plan-lifetime" />
-                      <Label htmlFor="plan-lifetime" className="cursor-pointer flex-1 mb-0">
-                        <div className="font-semibold text-text-dark">Lifetime (PKR 1,200)</div>
-                        <div className="text-xs text-text-light">Permanent ad-free access</div>
+                      <RadioGroupItem value="lifetime" id="plan-yearly" />
+                      <Label htmlFor="plan-yearly" className="cursor-pointer flex-1 mb-0">
+                        <div className="font-semibold text-text-dark">Yearly (PKR {prices.yearlyPkr.toLocaleString()})</div>
+                        <div className="text-xs text-text-light">Full access for 12 months</div>
                       </Label>
                     </div>
                   </div>

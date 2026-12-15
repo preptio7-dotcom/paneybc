@@ -14,10 +14,12 @@ const transporter = nodemailer.createTransport({
 export async function sendSubscriptionApprovedEmail(
   userEmail: string,
   userName: string,
-  plan: 'one_month' | 'lifetime'
+  plan: 'one_month' | 'lifetime',
+  amountPkr?: number
 ) {
-  const planLabel = plan === 'one_month' ? '1 Month (PKR 200)' : 'Lifetime (PKR 1,200)'
-  const planDuration = plan === 'one_month' ? '30 days' : 'Lifetime'
+  const priceSuffix = amountPkr != null ? ` (PKR ${amountPkr.toLocaleString()})` : ''
+  const planLabel = plan === 'one_month' ? `1 Month${priceSuffix}` : `Yearly${priceSuffix}`
+  const planDuration = plan === 'one_month' ? '1 month' : '12 months'
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -119,9 +121,11 @@ export async function sendSubscriptionRejectedEmail(
   userEmail: string,
   userName: string,
   plan: 'one_month' | 'lifetime',
-  rejectionReason: string
+  rejectionReason: string,
+  amountPkr?: number
 ) {
-  const planLabel = plan === 'one_month' ? '1 Month (PKR 200)' : 'Lifetime (PKR 1,200)'
+  const priceSuffix = amountPkr != null ? ` (PKR ${amountPkr.toLocaleString()})` : ''
+  const planLabel = plan === 'one_month' ? `1 Month${priceSuffix}` : `Yearly${priceSuffix}`
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">

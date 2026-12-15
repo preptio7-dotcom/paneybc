@@ -19,6 +19,26 @@ export function SubscriptionPopup() {
   const { isSubscribed } = useSubscriptionStatus()
   const [isOpen, setIsOpen] = useState(false)
   const [hasChecked24h, setHasChecked24h] = useState(false)
+  const [prices, setPrices] = useState({ monthlyPkr: 300, yearlyPkr: 300 })
+
+  // Prices come from the admin paywall settings (same source as /pricing)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/public/pricing', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled) {
+          setPrices({
+            monthlyPkr: Number(data.monthlyPkr) || 300,
+            yearlyPkr: Number(data.yearlyPkr) || 300,
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     // Only show to logged-in students (not admin/super_admin)
@@ -102,7 +122,7 @@ export function SubscriptionPopup() {
 
                     <div className="border-t border-gray-200 pt-3">
                       <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-bold text-text-dark">PKR 200</span>
+                        <span className="text-2xl font-bold text-text-dark">PKR {prices.monthlyPkr.toLocaleString()}</span>
                       </div>
                     </div>
 
@@ -128,7 +148,7 @@ export function SubscriptionPopup() {
                 </div>
               </Link>
 
-              {/* Lifetime Plan */}
+              {/* Yearly Plan */}
               <Link href={`/buy-subscription?plan=lifetime`} className="block">
                 <div className="relative h-full p-4 border-2 border-emerald-500 rounded-xl bg-gradient-to-br from-emerald-50 to-transparent hover:shadow-lg transition-all cursor-pointer group">
                   <div className="absolute -top-3 right-4 bg-emerald-500 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
@@ -138,24 +158,24 @@ export function SubscriptionPopup() {
 
                   <div className="space-y-3 pt-2">
                     <div>
-                      <h3 className="text-lg font-bold text-gray-900">Lifetime</h3>
-                      <p className="text-xs text-gray-600">Forever ad-free</p>
+                      <h3 className="text-lg font-bold text-gray-900">Yearly</h3>
+                      <p className="text-xs text-gray-600">12 months of access</p>
                     </div>
 
                     <div className="border-t border-emerald-200 pt-3">
                       <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-bold text-emerald-600">PKR 1,200</span>
+                        <span className="text-2xl font-bold text-emerald-600">PKR {prices.yearlyPkr.toLocaleString()}</span>
                       </div>
                     </div>
 
                     <div className="space-y-2">
                       <div className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">Lifetime access</span>
+                        <span className="text-xs text-gray-700">12 months access</span>
                       </div>
                       <div className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-xs text-gray-700">All features forever</span>
+                        <span className="text-xs text-gray-700">All features unlocked</span>
                       </div>
                       <div className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />

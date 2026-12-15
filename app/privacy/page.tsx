@@ -46,7 +46,7 @@ export default function PrivacyPage() {
                                     <li>To send you administrative information.</li>
                                     <li>To provide you with the Services and track your progress.</li>
                                     <li>To respond to user inquiries and offer support.</li>
-                                    <li>To process subscription requests and manage your subscription status (Monthly or Lifetime plans).</li>
+                                    <li>To process subscription requests and manage your subscription status (Monthly or Yearly plans).</li>
                                     <li>To verify payment proof and approve/reject subscription requests.</li>
                                     <li>To communicate subscription status updates, approvals, and rejections via email.</li>
                                     <li>To enable ad-free experience for subscribed users.</li>
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
                             <section>
                                 <h2 className="text-xl font-bold text-text-dark mb-4">5. Payment & Subscription Processing</h2>
                                 <p>
-                                    When you subscribe to Preptio's premium plans (Monthly or Lifetime), we collect payment proof to verify your payment. This information is used solely for subscription verification and approval purposes.
+                                    When you subscribe to Preptio's premium plans (Monthly or Yearly), we collect payment proof to verify your payment. This information is used solely for subscription verification and approval purposes.
                                 </p>
                                 <ul className="list-disc pl-6 space-y-2">
                                     <li><strong>Payment Proof Storage:</strong> Payment proofs are uploaded to our secure cloud storage (Cloudflare R2) and accessible only to authorized administrators for verification.</li>

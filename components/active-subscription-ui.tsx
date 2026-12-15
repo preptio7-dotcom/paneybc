@@ -56,7 +56,7 @@ export function ActiveSubscriptionUI({ adsFreeUntil, plan, onCancel }: ActiveSub
 
   const adsFreeDate = new Date(adsFreeUntil)
   const daysLeft = Math.ceil((adsFreeDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
-  const planLabel = plan === 'one_month' ? 'Monthly' : 'Lifetime'
+  const planLabel = plan === 'one_month' ? 'Monthly' : 'Yearly'
 
   return (
     <div className="space-y-6">

@@ -6,6 +6,8 @@ import { getCurrentUser } from '@/lib/auth'
 import { hasPermission } from '@/lib/admin-permissions'
 import { createAdminAuditLog } from '@/lib/admin-audit'
 import { sendSubscriptionApprovedEmail, sendSubscriptionRejectedEmail } from '@/lib/email-service'
+import { computePaidUntil } from '@/lib/paywall-dates'
+import { getPrices } from '@/lib/admin-paywall'
 
 export async function GET(request: NextRequest) {
   try {
@@ -104,19 +106,23 @@ export async function POST(request: NextRequest) {
     let paidUntil: Date | null = null
     let periodMonths = 0
     if (action === 'approve') {
-      // Calculate ads-free until date based on plan
       const now = new Date()
-      if (subscriptionRequest.plan === 'one_month') {
-        // Add 30 days for monthly plan
-        adsFreeUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-        paidUntil = new Date(adsFreeUntil.getTime())
-        periodMonths = 1
-      } else {
-        // lifetime - set to a very far date (December 31, 2099)
-        adsFreeUntil = new Date(2099, 11, 31)
-        paidUntil = new Date(adsFreeUntil.getTime())
-        periodMonths = 12 * 100 // effectively lifetime
-      }
+      const isMonthly = subscriptionRequest.plan === 'one_month'
+      periodMonths = isMonthly ? 1 : 12
+
+      // Paying during the grandfather window extends from the end of the free
+      // window, so an early payment is never wasted.
+      const access = await prisma.userAccess.findUnique({
+        where: { userId: subscriptionRequest.userId },
+        select: { paidUntil: true, grandfatheredUntil: true },
+      })
+      paidUntil = computePaidUntil(
+        access?.paidUntil ?? null,
+        now,
+        periodMonths,
+        access?.grandfatheredUntil ?? null
+      )
+      adsFreeUntil = paidUntil
     }
 
     // Update subscription request
@@ -140,7 +146,8 @@ export async function POST(request: NextRequest) {
 
       // Create payment record linked to this subscription request
       const planKey = subscriptionRequest.plan === 'one_month' ? 'monthly' : 'yearly'
-      const amountPkr = subscriptionRequest.plan === 'one_month' ? 200 : 1200
+      const { monthlyPkr, yearlyPkr } = await getPrices()
+      const amountPkr = subscriptionRequest.plan === 'one_month' ? monthlyPkr : yearlyPkr
       await prisma.payment.create({
         data: {
           userId: subscriptionRequest.userId,
@@ -182,7 +189,8 @@ export async function POST(request: NextRequest) {
       const emailResult = await sendSubscriptionApprovedEmail(
         subscriptionRequest.user.email,
         subscriptionRequest.user.name,
-        subscriptionRequest.plan
+        subscriptionRequest.plan,
+        amountPkr
       )
       
       if (!emailResult.success) {
@@ -201,11 +209,14 @@ export async function POST(request: NextRequest) {
       }
     } else if (action === 'reject') {
       // Send rejection email notification
+      const { monthlyPkr, yearlyPkr } = await getPrices()
+      const rejectedAmount = subscriptionRequest.plan === 'one_month' ? monthlyPkr : yearlyPkr
       const emailResult = await sendSubscriptionRejectedEmail(
         subscriptionRequest.user.email,
         subscriptionRequest.user.name,
         subscriptionRequest.plan,
-        rejectionReason
+        rejectionReason,
+        rejectedAmount
       )
       
       if (!emailResult.success) {

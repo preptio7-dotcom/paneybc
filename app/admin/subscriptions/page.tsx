@@ -48,6 +48,25 @@ export default function AdminSubscriptionsPage() {
   const [showRejectDialog, setShowRejectDialog] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
   const [processingId, setProcessingId] = useState<string | null>(null)
+  const [prices, setPrices] = useState({ monthlyPkr: 300, yearlyPkr: 300 })
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/admin/paywall/prices', { credentials: 'include', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          setPrices({
+            monthlyPkr: Number(data.monthlyPkr) || 300,
+            yearlyPkr: Number(data.yearlyPkr) || 300,
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const loadRequests = async () => {
     try {
@@ -201,7 +220,9 @@ export default function AdminSubscriptionsPage() {
   }
 
   const getPlanLabel = (plan: string) => {
-    return plan === 'one_month' ? '1 Month (PKR 200)' : 'Lifetime (PKR 1,200)'
+    return plan === 'one_month'
+      ? `1 Month (PKR ${prices.monthlyPkr.toLocaleString()})`
+      : `Yearly (PKR ${prices.yearlyPkr.toLocaleString()})`
   }
 
   const getStatusBadge = (status: string) => {
