@@ -2,6 +2,7 @@ export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withCache } from '@/lib/cache'
+import { isPaywallEnforced } from '@/lib/paywall-flag'
 
 const TTL = 300 // 5 min — prices rarely change
 const KEY = 'public:pricing'
@@ -34,6 +35,9 @@ export async function GET() {
       // Legacy fields kept so older clients don't show stale/hard-coded values mid-deploy.
       monthlyPkr: onetimePkr,
       yearlyPkr: onetimePkr,
+      // Lets public pages hide grandfather countdown banners when the beta
+      // paywall is switched off.
+      paywallEnabled: await isPaywallEnforced(),
     })
   } catch {
     // Fallback defaults if settings table not yet migrated
@@ -41,6 +45,7 @@ export async function GET() {
       onetimePkr: 300,
       monthlyPkr: 300,
       yearlyPkr: 300,
+      paywallEnabled: await isPaywallEnforced(),
     })
   }
 }

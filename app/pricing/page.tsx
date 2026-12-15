@@ -29,6 +29,7 @@ function formatDate(value: string | Date) {
 export default function PricingPage() {
   const { user } = useAuth()
   const [onetimePkr, setOnetimePkr] = useState(300)
+  const [paywallEnabled, setPaywallEnabled] = useState(true)
   const [accessInfo, setAccessInfo] = useState<AccessInfo | null>(null)
   const [countdown, setCountdown] = useState({
     days: 0,
@@ -45,6 +46,7 @@ export default function PricingPage() {
       .then((data) => {
         if (!cancelled) {
           setOnetimePkr(Number(data.onetimePkr) || Number(data.yearlyPkr) || 300)
+          setPaywallEnabled(data.paywallEnabled !== false)
         }
       })
       .catch(() => {})
@@ -127,8 +129,8 @@ export default function PricingPage() {
           </p>
         </div>
 
-        {/* Grandfather banner */}
-        {countdown.days > 0 || countdown.hours > 0 || countdown.minutes > 0 || countdown.seconds > 0 ? (
+        {/* Grandfather banner (hidden when the beta paywall is off) */}
+        {paywallEnabled && (countdown.days > 0 || countdown.hours > 0 || countdown.minutes > 0 || countdown.seconds > 0 ? (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
             <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-6 text-center sm:text-left">
               <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
@@ -159,7 +161,7 @@ export default function PricingPage() {
               </p>
             </div>
           </div>
-        )}
+        ))}
 
         {/* Plan */}
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -208,7 +210,7 @@ export default function PricingPage() {
           </div>
 
           {/* Grandfathered user: free access now, can pay early */}
-          {isLoggedIn && isGrandfathered && !isPaid && (
+          {paywallEnabled && isLoggedIn && isGrandfathered && !isPaid && (
             <div className="mt-10 max-w-2xl mx-auto rounded-xl border border-emerald-100 bg-emerald-50 p-6 text-center">
               <p className="font-semibold text-emerald-800 text-sm mb-2">
                 You have free access until {formatDate(accessInfo?.grandfatheredUntil ?? GRANDFATHER_UNTIL)}.
@@ -221,7 +223,7 @@ export default function PricingPage() {
           )}
 
           {/* Logged in but no free/paid access */}
-          {isLoggedIn && !isPaid && !isGrandfathered && (
+          {paywallEnabled && isLoggedIn && accessInfo?.access !== 'full' && !isPaid && !isGrandfathered && (
             <div className="mt-10 max-w-2xl mx-auto rounded-xl border border-amber-100 bg-amber-50 p-6 text-center">
               <p className="font-semibold text-amber-800 text-sm mb-2">
                 You don&apos;t have active access yet. Make a one-time payment and share your
