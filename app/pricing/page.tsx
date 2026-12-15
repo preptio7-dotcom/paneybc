@@ -185,7 +185,7 @@ export default function PricingPage() {
             {/* Yearly Card */}
             <Card className="border-primary-green hover:bg-primary-green/5 transition-all relative group ring-2 ring-primary-green/10">
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
-                <Badge variant="default" className="bg-secondary-gold text-text-dark border-transparent shadow-sm">
+                <Badge variant="default" className="bg-primary-green/10 text-primary-green border-primary-green/20">
                   {PRICING_COPY.yearly.badge}
                 </Badge>
               </div>
@@ -210,7 +210,7 @@ export default function PricingPage() {
               </CardContent>
               <CardFooter className="pb-6 pt-4">
                 <Button
-                  className="w-full border border-primary-green text-primary-green hover:bg-primary-green hover:text-white text-sm font-medium py-3"
+                  className="w-full bg-primary-green text-white hover:bg-green-800 text-sm font-medium py-3"
                   onClick={() => handleChoosePlan('yearly')}
                   disabled={isLoggedIn && hasFullAccess}
                 >
