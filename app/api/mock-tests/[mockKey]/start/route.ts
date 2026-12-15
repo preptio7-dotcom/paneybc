@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getMockDefinitionByRouteKey } from '@/lib/mock-tests'
 import { startMockSession } from '@/lib/mock-test-engine'
+import { requireTestAccess } from '@/lib/require-test-access'
 
 type StartPayload = {
   totalQuestions?: number
@@ -19,6 +20,9 @@ export async function POST(
     if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    const access = await requireTestAccess(currentUser.userId)
+    if (!access.ok) return access.response
 
     const { mockKey } = await params
     const definition = getMockDefinitionByRouteKey(mockKey)

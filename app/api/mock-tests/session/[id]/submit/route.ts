@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { submitMockSession } from '@/lib/mock-test-engine'
+import { requireTestAccess } from '@/lib/require-test-access'
 
 type SubmitPayload = {
   answers?: unknown[]
@@ -19,6 +20,9 @@ export async function POST(
     if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    const access = await requireTestAccess(currentUser.userId)
+    if (!access.ok) return access.response
 
     const { id } = await params
     const body = (await request.json().catch(() => ({}))) as SubmitPayload

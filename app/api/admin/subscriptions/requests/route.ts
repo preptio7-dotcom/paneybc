@@ -101,15 +101,21 @@ export async function POST(request: NextRequest) {
     }
 
     let adsFreeUntil: Date | null = null
+    let paidUntil: Date | null = null
+    let periodMonths = 0
     if (action === 'approve') {
       // Calculate ads-free until date based on plan
       const now = new Date()
       if (subscriptionRequest.plan === 'one_month') {
         // Add 30 days for monthly plan
         adsFreeUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+        paidUntil = new Date(adsFreeUntil.getTime())
+        periodMonths = 1
       } else {
         // lifetime - set to a very far date (December 31, 2099)
         adsFreeUntil = new Date(2099, 11, 31)
+        paidUntil = new Date(adsFreeUntil.getTime())
+        periodMonths = 12 * 100 // effectively lifetime
       }
     }
 
@@ -125,11 +131,51 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    // If approved, update user's adsFreeUntil field
+    // If approved, update user's adsFreeUntil field and create paywall access records
     if (action === 'approve' && adsFreeUntil) {
       await prisma.user.update({
         where: { id: subscriptionRequest.userId },
         data: { adsFreeUntil } as any,
+      })
+
+      // Create payment record linked to this subscription request
+      const planKey = subscriptionRequest.plan === 'one_month' ? 'monthly' : 'yearly'
+      const amountPkr = subscriptionRequest.plan === 'one_month' ? 200 : 1200
+      await prisma.payment.create({
+        data: {
+          userId: subscriptionRequest.userId,
+          amountPkr,
+          plan: planKey,
+          periodMonths,
+          method: subscriptionRequest.paymentMethod,
+          reference: subscriptionRequest.id,
+          subscriptionRequestId: subscriptionRequest.id,
+          confirmedBy: decoded.userId,
+        },
+      })
+
+      // Create/update user_access so test access takes effect on next request
+      await prisma.userAccess.upsert({
+        where: { userId: subscriptionRequest.userId },
+        create: {
+          userId: subscriptionRequest.userId,
+          status: 'active',
+          paidUntil,
+          grandfatheredUntil: null,
+        },
+        update: {
+          status: 'active',
+          paidUntil,
+        },
+      })
+
+      await prisma.accessAudit.create({
+        data: {
+          userId: subscriptionRequest.userId,
+          action: 'mark_paid',
+          actorId: decoded.userId,
+          note: `subscription_approved plan=${subscriptionRequest.plan} periodMonths=${periodMonths} ref=${subscriptionRequest.id} paidUntil=${paidUntil?.toISOString() ?? 'unknown'}`,
+        },
       })
 
       // Send approval email notification

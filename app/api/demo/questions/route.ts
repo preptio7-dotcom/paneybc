@@ -1,10 +1,20 @@
 export const runtime = 'nodejs'
 import { NextRequest, NextResponse } from 'next/server'
+import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
+import { requireTestAccess } from '@/lib/require-test-access'
 
 export async function GET(request: NextRequest) {
   try {
+    const currentUser = getCurrentUser(request)
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const access = await requireTestAccess(currentUser.userId)
+    if (!access.ok) return access.response
+
     const { searchParams } = new URL(request.url)
     const limitParam = searchParams.get('limit') || '10'
     let settings: any = null

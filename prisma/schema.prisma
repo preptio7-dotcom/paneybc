@@ -316,6 +316,8 @@ model User {
   communityNotificationsSent CommunityNotification[] @relation("CommunitySender")
   communityPreferences CommunityPreferences?
   orgMemberships       OrganizationMembership[]
+  userAccess UserAccess?
+  payments Payment[]
 }
 
 model Subject {
@@ -1380,6 +1382,7 @@ model SubscriptionRequest {
   updatedAt            DateTime                    @updatedAt @map("updated_at")
 
   user                 User                        @relation("UserSubscriptions", fields: [userId], references: [id], onDelete: Cascade)
+  payments             Payment[]                   @relation("SubscriptionRequestPayments")
 
   @@index([userId, status])
   @@index([status, createdAt])
@@ -1481,4 +1484,61 @@ model OrganizationInvite {
   @@index([orgId])
   @@index([expiresAt])
   @@map("organization_invites")
+}
+
+enum AccessStatus {
+  grandfathered
+  active
+  locked
+  pending_payment
+}
+
+model UserAccess {
+  userId             String       @id @map("user_id")
+  status             AccessStatus @default(pending_payment)
+  grandfatheredUntil DateTime?    @map("grandfathered_until") @db.Timestamptz(6)
+  paidUntil          DateTime?    @map("paid_until") @db.Timestamptz(6)
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("user_access")
+}
+
+model Payment {
+  id                 Int       @id @default(autoincrement())
+  userId             String    @map("user_id")
+  amountPkr          Int       @map("amount_pkr")
+  plan               String
+  periodMonths       Int       @map("period_months")
+  method             String
+  reference          String?
+  subscriptionRequestId String? @map("subscription_request_id") @unique
+  confirmedBy        String    @map("confirmed_by")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  user                 User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptionRequest SubscriptionRequest? @relation("SubscriptionRequestPayments", fields: [subscriptionRequestId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("payments")
+}
+
+model AccessAudit {
+  id        Int      @id @default(autoincrement())
+  userId    String   @map("user_id")
+  action    String
+  actorId   String   @map("actor_id")
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("access_audit")
+}
+
+model Settings {
+  key   String @id
+  value String
+
+  @@map("settings")
 }

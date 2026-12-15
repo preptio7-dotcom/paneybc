@@ -9,6 +9,8 @@ import {
   normalizePkPhone,
   sanitizeText,
 } from '@/lib/account-utils'
+import { effectiveAccess } from '@/lib/access'
+import { LAUNCH_AT } from '@/lib/config'
 
 function requireAdmin(request: NextRequest) {
   const user = getCurrentUser(request)
@@ -125,7 +127,27 @@ export async function GET(request: NextRequest) {
       },
     })
 
-    return NextResponse.json({ users, total, currentPage: safePage, pageSize, totalPages })
+    const userIds = users.map((u) => u.id)
+    const accessRows = await prisma.userAccess.findMany({ where: { userId: { in: userIds } } })
+    const accessMap = new Map(accessRows.map((a) => [a.userId, a]))
+    const now = new Date()
+    const usersWithAccess = users.map((u) => {
+      const ar = accessMap.get(u.id)
+      const eff = effectiveAccess(
+        ar ? { status: ar.status as any, paidUntil: ar.paidUntil, grandfatheredUntil: ar.grandfatheredUntil } : null,
+        now,
+        u.createdAt
+      )
+      return {
+        ...u,
+        accessStatus: ar?.status ?? (u.createdAt.getTime() < LAUNCH_AT.getTime() ? 'grandfathered' : 'pending_payment'),
+        paidUntil: ar?.paidUntil ?? null,
+        grandfatheredUntil: ar?.grandfatheredUntil ?? null,
+        effectiveAccess: eff,
+      }
+    })
+
+    return NextResponse.json({ users: usersWithAccess, total, currentPage: safePage, pageSize, totalPages })
   } catch (error: any) {
     console.error('Admin users list error:', error)
     return NextResponse.json({ error: 'Failed to load users' }, { status: 500 })

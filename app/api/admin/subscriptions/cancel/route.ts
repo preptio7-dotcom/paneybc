@@ -56,6 +56,30 @@ export async function POST(request: NextRequest) {
       },
     })
 
+    // Remove paid access so user becomes read-only/blocked on next test attempt
+    await prisma.userAccess.upsert({
+      where: { userId },
+      create: {
+        userId,
+        status: 'pending_payment',
+        paidUntil: null,
+        grandfatheredUntil: null,
+      },
+      update: {
+        status: 'pending_payment',
+        paidUntil: null,
+      },
+    })
+
+    await prisma.accessAudit.create({
+      data: {
+        userId,
+        action: 'subscription_cancelled',
+        actorId: decoded.userId,
+        note: `subscription_request_id=${subscriptionRequestId}`,
+      },
+    })
+
     console.log(`[Admin] Cancelled subscription for user ${userId} by admin ${decoded.userId}`)
 
     return NextResponse.json(

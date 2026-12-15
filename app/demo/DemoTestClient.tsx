@@ -46,6 +46,16 @@ export default function DemoTestClient() {
   })
   const [demoDisabled, setDemoDisabled] = useState(false)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [access, setAccess] = useState<'full' | 'readonly' | 'blocked' | null>(null)
+  const [accessChecked, setAccessChecked] = useState(false)
+  const [paywallCopy, setPaywallCopy] = useState<{
+    readonlyTitle?: string
+    readonlyBody?: string
+    blockedTitle?: string
+    blockedBody?: string
+    paymentInstructions?: string
+    progressKept?: string
+  } | null>(null)
   const [result, setResult] = useState<{
     total: number
     correct: number
@@ -86,7 +96,34 @@ export default function DemoTestClient() {
 
   useEffect(() => {
     if (!settingsLoaded) return
+
+    const loadAccess = async () => {
+      try {
+        const res = await fetch('/api/me/access', { credentials: 'include', cache: 'no-store' })
+        if (res.ok) {
+          const data = await res.json()
+          setAccess(data.access)
+          setPaywallCopy(data.copy || null)
+        } else {
+          setAccess('blocked')
+        }
+      } catch {
+        setAccess('blocked')
+      } finally {
+        setAccessChecked(true)
+      }
+    }
+
+    loadAccess()
+  }, [settingsLoaded])
+
+  useEffect(() => {
+    if (!settingsLoaded || !accessChecked) return
     if (demoDisabled) {
+      setIsLoading(false)
+      return
+    }
+    if (access !== 'full') {
       setIsLoading(false)
       return
     }
@@ -224,6 +261,38 @@ export default function DemoTestClient() {
     return (
       <div className="min-h-screen bg-background-light flex items-center justify-center">
         <Loader2 className="animate-spin text-primary-green" size={40} />
+      </div>
+    )
+  }
+
+  if (accessChecked && access !== 'full') {
+    const isReadonly = access === 'readonly'
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <Navigation />
+        <main className="flex-1 pt-[90px] pb-12 px-4">
+          <div className="max-w-2xl mx-auto space-y-6">
+            <Card className={`border rounded-2xl p-8 text-center ${
+              isReadonly ? 'border-amber-200 bg-amber-50' : 'border-red-200 bg-red-50'
+            }`}>
+              <CardContent className="space-y-4">
+                <div className={`w-12 h-12 mx-auto rounded-full flex items-center justify-center ${
+                  isReadonly ? 'bg-amber-100 text-amber-600' : 'bg-red-100 text-red-600'
+                }`}>
+                  {isReadonly ? '🔒' : '💳'}
+                </div>
+                <h2 className="text-xl font-bold text-text-dark">{isReadonly ? paywallCopy?.readonlyTitle ?? 'Read-only access' : paywallCopy?.blockedTitle ?? 'Payment required'}</h2>
+                <p className="text-text-light">{isReadonly ? paywallCopy?.readonlyBody ?? 'You can view your past scores and progress, but cannot start new tests.' : paywallCopy?.blockedBody ?? 'You need an active plan to take tests.'}</p>
+                <p className="text-sm text-text-light">{paywallCopy?.progressKept ?? 'Your progress is saved.'}</p>
+                <p className="text-sm text-text-light italic">{paywallCopy?.paymentInstructions ?? 'Contact support/admin with your transaction reference to activate access.'}</p>
+                <div className="flex flex-col sm:flex-row justify-center gap-3 pt-4">
+                  <Button onClick={() => router.push('/auth/login')}>Log In</Button>
+                  <Button variant="outline" onClick={() => router.push('/auth/signup')}>Sign Up</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
       </div>
     )
   }

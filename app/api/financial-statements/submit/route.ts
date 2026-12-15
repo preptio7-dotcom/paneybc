@@ -5,6 +5,7 @@ import { getCaseById, submitAttempt } from '@/lib/db/financial-statements'
 import { prisma } from '@/lib/prisma'
 import { updateUserPracticeStreak } from '@/lib/practice-streak'
 import { invalidateUserRecommendationCache } from '@/lib/study-recommendations'
+import { requireTestAccess } from '@/lib/require-test-access'
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,6 +13,8 @@ export async function POST(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const access = await requireTestAccess(user.userId)
+    if (!access.ok) return access.response
 
     const { attemptId, sociAnswers, sofpAnswers, timeSpent, caseId } = await request.json()
     if (!attemptId || !caseId) {

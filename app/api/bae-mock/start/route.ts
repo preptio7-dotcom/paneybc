@@ -13,6 +13,7 @@ import {
   shuffleArray,
   type BaeSessionQuestionRef,
 } from '@/lib/bae-mock'
+import { requireTestAccess } from '@/lib/require-test-access'
 
 type StartPayload = {
   totalQuestions?: number
@@ -37,6 +38,8 @@ export async function POST(request: NextRequest) {
     if (!currentUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const access = await requireTestAccess(currentUser.userId)
+    if (!access.ok) return access.response
 
     const body = (await request.json().catch(() => ({}))) as StartPayload
     const requestedTotal = clampRequestedTotal(body.totalQuestions)
